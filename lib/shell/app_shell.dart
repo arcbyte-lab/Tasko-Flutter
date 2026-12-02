@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../account/account_tab.dart';
 import '../core/theme/app_colors.dart';
 import '../tasks/home_cubit.dart';
 import '../tasks/screens/discussion_screen.dart';
@@ -30,7 +31,8 @@ class _AppShellState extends State<AppShell> {
       body: switch (_tab) {
         NavTab.home => HomePanel(onLogOut: widget.onLogOut),
         NavTab.discussion => const DiscussionTab(),
-        // Built in their own phases: Media (2), Recurring (6), Account (7).
+        NavTab.account => const AccountTab(),
+        // Built in their own phases: Media (2), Recurring (6).
         final tab => _NotYet(tab),
       },
       bottomNavigationBar: NavBar(

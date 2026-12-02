@@ -55,7 +55,7 @@ void main() {
       ('Recurring', find.text('Recurring is not built yet')),
       ('Media', find.text('Media is not built yet')),
       ('Discussion', find.byType(DiscussionListView)),
-      ('Account', find.text('Account is not built yet')),
+      ('Account', find.text('Appearance')),
       ('Home', find.byType(HomePanel)),
     ]) {
       // the nav bar's; home's top bar has an Account menu too
