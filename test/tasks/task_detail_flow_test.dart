@@ -28,7 +28,7 @@ void main() {
     await seed?.call(api);
     await tester.pumpWidget(
       MaterialApp(
-        theme: appTheme,
+        theme: v1Theme,
         home: RepositoryProvider<TasksApi>.value(
           value: api,
           child: BlocProvider(

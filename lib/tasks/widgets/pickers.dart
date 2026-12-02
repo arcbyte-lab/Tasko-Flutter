@@ -15,7 +15,7 @@ Future<T?> showPicker<T>(BuildContext context, Widget child) =>
       // Keeps a tall sheet (keyboard up) clear of the status bar.
       useSafeArea: true,
       showDragHandle: true,
-      backgroundColor: AppColors.background,
+      backgroundColor: V1Colors.background,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
@@ -66,8 +66,8 @@ class PickerFrame extends StatelessWidget {
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(44),
                       shape: shape,
-                      foregroundColor: AppColors.foreground,
-                      side: const BorderSide(color: AppColors.border),
+                      foregroundColor: V1Colors.foreground,
+                      side: const BorderSide(color: V1Colors.border),
                       textStyle: text,
                     ),
                     child: const Text('cancel'),
@@ -116,7 +116,7 @@ class _TabPickerState extends State<TabPicker> {
       child: Container(
         height: 46,
         decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppColors.border)),
+          border: Border(bottom: BorderSide(color: V1Colors.border)),
         ),
         child: Row(
           children: [
@@ -166,8 +166,8 @@ class PriorityBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fill = priority == Priority.urgent
-        ? AppColors.destructive
-        : AppColors.primary;
+        ? V1Colors.destructive
+        : V1Colors.primary;
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -178,7 +178,7 @@ class PriorityBars extends StatelessWidget {
             height: 6.0 + i * 3,
             margin: const EdgeInsets.only(right: 2),
             decoration: BoxDecoration(
-              color: i <= priority.index ? fill : AppColors.controlBorder,
+              color: i <= priority.index ? fill : V1Colors.controlBorder,
               borderRadius: BorderRadius.circular(1),
             ),
           ),
@@ -215,7 +215,7 @@ class _PriorityPickerState extends State<PriorityPicker> {
               child: Container(
                 height: 46,
                 decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: AppColors.border)),
+                  border: Border(bottom: BorderSide(color: V1Colors.border)),
                 ),
                 child: Row(
                   children: [
@@ -264,7 +264,7 @@ class _DueDatePickerState extends State<DueDatePicker> {
     const muted = TextStyle(
       fontSize: 12,
       fontWeight: FontWeight.w500,
-      color: AppColors.mutedForeground,
+      color: V1Colors.mutedForeground,
     );
 
     Widget cell(int index) {
@@ -289,16 +289,16 @@ class _DueDatePickerState extends State<DueDatePicker> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: selected ? AppColors.primary : null,
+                    color: selected ? V1Colors.primary : null,
                     border: !selected && isSameDay(date, widget.today)
-                        ? Border.all(color: AppColors.foreground)
+                        ? Border.all(color: V1Colors.foreground)
                         : null,
                   ),
                   child: Text(
                     '$day',
                     style: TextStyle(
                       fontSize: 15,
-                      color: selected ? Colors.white : AppColors.foreground,
+                      color: selected ? Colors.white : V1Colors.foreground,
                     ),
                   ),
                 ),
@@ -374,8 +374,8 @@ class _DueDatePickerState extends State<DueDatePicker> {
                   if (t != null) setState(() => _time = t);
                 },
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.foreground,
-                  side: const BorderSide(color: AppColors.border),
+                  foregroundColor: V1Colors.foreground,
+                  side: const BorderSide(color: V1Colors.border),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(6),
                   ),
@@ -383,7 +383,7 @@ class _DueDatePickerState extends State<DueDatePicker> {
                 icon: const Icon(
                   Icons.schedule,
                   size: 18,
-                  color: AppColors.mutedForeground,
+                  color: V1Colors.mutedForeground,
                 ),
                 label: Text(formatTime(_time)),
               ),
@@ -458,16 +458,16 @@ class _AssigneePickerState extends State<AssigneePicker> {
 
 InputDecoration _searchDecoration(String hint) => InputDecoration(
   hintText: hint,
-  hintStyle: const TextStyle(color: AppColors.placeholder),
-  prefixIcon: const Icon(Icons.search, color: AppColors.mutedForeground),
+  hintStyle: const TextStyle(color: V1Colors.placeholder),
+  prefixIcon: const Icon(Icons.search, color: V1Colors.mutedForeground),
   isDense: true,
   border: OutlineInputBorder(
     borderRadius: BorderRadius.circular(6),
-    borderSide: const BorderSide(color: AppColors.border),
+    borderSide: const BorderSide(color: V1Colors.border),
   ),
   enabledBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(6),
-    borderSide: const BorderSide(color: AppColors.border),
+    borderSide: const BorderSide(color: V1Colors.border),
   ),
 );
 
@@ -578,7 +578,7 @@ class MemberRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: selected ? AppColors.accent : Colors.transparent,
+    color: selected ? V1Colors.accent : Colors.transparent,
     borderRadius: BorderRadius.circular(6),
     child: InkWell(
       onTap: onTap,
@@ -589,13 +589,13 @@ class MemberRow extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: 16,
-              backgroundColor: isMe ? AppColors.primary : AppColors.accent,
+              backgroundColor: isMe ? V1Colors.primary : V1Colors.accent,
               child: Text(
                 (isMe ? 'me' : user.name)[0].toUpperCase(),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: isMe ? Colors.white : AppColors.accentForeground,
+                  color: isMe ? Colors.white : V1Colors.accentForeground,
                 ),
               ),
             ),
@@ -612,14 +612,14 @@ class MemberRow extends StatelessWidget {
                     subtitle,
                     style: const TextStyle(
                       fontSize: 12,
-                      color: AppColors.mutedForeground,
+                      color: V1Colors.mutedForeground,
                     ),
                   ),
                 ],
               ),
             ),
             if (selected)
-              const Icon(Icons.check, color: AppColors.primary)
+              const Icon(Icons.check, color: V1Colors.primary)
             else
               ?trailing,
           ],

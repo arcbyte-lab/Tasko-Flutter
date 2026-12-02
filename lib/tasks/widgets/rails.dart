@@ -177,7 +177,7 @@ class _Item extends StatelessWidget {
                   ? Icon(icon, size: 20, color: color)
                   : Badge(
                       label: Text('$badge'),
-                      backgroundColor: AppColors.destructive,
+                      backgroundColor: V1Colors.destructive,
                       textStyle: const TextStyle(fontSize: 10),
                       child: Icon(icon, size: 20, color: color),
                     ),

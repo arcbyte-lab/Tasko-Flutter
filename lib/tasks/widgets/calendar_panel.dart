@@ -177,7 +177,7 @@ class CalendarPanel extends StatelessWidget {
     );
 
     final panel = Container(
-      color: AppColors.muted,
+      color: V1Colors.muted,
       padding: const EdgeInsets.only(bottom: 4),
       child: Column(
         mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
@@ -233,7 +233,7 @@ class _TopGrabber extends StatelessWidget {
         width: 36,
         height: 4,
         decoration: BoxDecoration(
-          color: AppColors.controlBorder,
+          color: V1Colors.controlBorder,
           borderRadius: BorderRadius.circular(2),
         ),
       ),
@@ -389,16 +389,13 @@ class _Header extends StatelessWidget {
           style: const TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w600,
-            color: AppColors.foreground,
+            color: V1Colors.foreground,
           ),
         ),
         const SizedBox(width: 6),
         Text(
           '${month.year}',
-          style: const TextStyle(
-            fontSize: 22,
-            color: AppColors.mutedForeground,
-          ),
+          style: const TextStyle(fontSize: 22, color: V1Colors.mutedForeground),
         ),
       ],
     );
@@ -421,7 +418,7 @@ class _Header extends StatelessWidget {
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: AppColors.primary,
+                color: V1Colors.primary,
               ),
             ),
           ),
@@ -432,7 +429,7 @@ class _Header extends StatelessWidget {
               icon: Icon(
                 expanded ? Icons.close_fullscreen : Icons.open_in_full,
                 size: 20,
-                color: AppColors.mutedForeground,
+                color: V1Colors.mutedForeground,
               ),
             ),
         ],
@@ -459,9 +456,7 @@ class _Weekdays extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
-                color: i > 4
-                    ? AppColors.placeholder
-                    : AppColors.mutedForeground,
+                color: i > 4 ? V1Colors.placeholder : V1Colors.mutedForeground,
               ),
             ),
           ),
@@ -485,7 +480,7 @@ class _Handle extends StatelessWidget {
           width: 36,
           height: 4,
           decoration: BoxDecoration(
-            color: AppColors.controlBorder,
+            color: V1Colors.controlBorder,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -608,7 +603,7 @@ class _Day extends StatelessWidget {
     final weekend = date.weekday >= DateTime.saturday;
     // Selected wins over today.
     final fill = selected
-        ? AppColors.foreground
+        ? V1Colors.foreground
         : isToday
         ? (big ? const Color(0xFF2563EB) : Colors.black)
         : null;
@@ -619,7 +614,7 @@ class _Day extends StatelessWidget {
       alignment: Alignment.center,
       // Every day is a grey disc in the month and the week (hifi H12).
       decoration: BoxDecoration(
-        color: fill ?? AppColors.secondary,
+        color: fill ?? V1Colors.secondary,
         shape: BoxShape.circle,
       ),
       child: Text(
@@ -634,8 +629,8 @@ class _Day extends StatelessWidget {
           color: fill != null
               ? Colors.white
               : weekend
-              ? AppColors.placeholder
-              : AppColors.foreground,
+              ? V1Colors.placeholder
+              : V1Colors.foreground,
         ),
       ),
     );
@@ -666,7 +661,7 @@ class _Day extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w500,
-                    color: AppColors.mutedForeground,
+                    color: V1Colors.mutedForeground,
                   ),
                 ),
               ],
@@ -709,7 +704,7 @@ class _Pill extends StatelessWidget {
   /// Background and text: red overdue, blue open, amber in review, green done.
   static const _colors = {
     DayMark.overdue: (Color(0x1FEF4444), Color(0xFFDC2626)),
-    DayMark.open: (AppColors.accent, AppColors.accentForeground),
+    DayMark.open: (V1Colors.accent, V1Colors.accentForeground),
     DayMark.review: (Color(0xFFFEF3C7), Color(0xFF92400E)),
     DayMark.done: (Color(0xFFDCFCE7), Color(0xFF166534)),
   };

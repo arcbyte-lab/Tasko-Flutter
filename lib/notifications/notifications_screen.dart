@@ -75,15 +75,15 @@ class NotificationsView extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: V1Colors.background,
         surfaceTintColor: Colors.transparent,
-        foregroundColor: AppColors.foreground,
+        foregroundColor: V1Colors.foreground,
         titleSpacing: 0,
         title: const Text(
           'notifications',
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
         ),
-        shape: const Border(bottom: BorderSide(color: AppColors.border)),
+        shape: const Border(bottom: BorderSide(color: V1Colors.border)),
         actions: [
           TextButton(
             onPressed: fresh.isEmpty ? null : onMarkAllRead,
@@ -101,7 +101,7 @@ class NotificationsView extends StatelessWidget {
           ? const Center(
               child: Text(
                 'no notifications',
-                style: TextStyle(color: AppColors.mutedForeground),
+                style: TextStyle(color: V1Colors.mutedForeground),
               ),
             )
           : ListView(
@@ -125,13 +125,13 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final actor = n.actor;
     return Material(
-      color: n.unread ? AppColors.muted : AppColors.background,
+      color: n.unread ? V1Colors.muted : V1Colors.background,
       child: InkWell(
         onTap: () => onTap(n),
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 14, 16, 14),
           decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.border)),
+            border: Border(bottom: BorderSide(color: V1Colors.border)),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -142,26 +142,26 @@ class _Row extends StatelessWidget {
                 margin: const EdgeInsets.only(top: 13, right: 8),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: n.unread ? AppColors.destructive : Colors.transparent,
+                  color: n.unread ? V1Colors.destructive : Colors.transparent,
                 ),
               ),
               CircleAvatar(
                 radius: 16,
                 backgroundColor: actor == null
-                    ? AppColors.secondary
-                    : AppColors.accent,
+                    ? V1Colors.secondary
+                    : V1Colors.accent,
                 child: actor == null
                     ? const Icon(
                         Icons.notifications_none,
                         size: 18,
-                        color: AppColors.mutedForeground,
+                        color: V1Colors.mutedForeground,
                       )
                     : Text(
                         actor.name[0],
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.accentForeground,
+                          color: V1Colors.accentForeground,
                         ),
                       ),
               ),
@@ -174,8 +174,8 @@ class _Row extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       color: n.unread
-                          ? AppColors.foreground
-                          : AppColors.mutedForeground,
+                          ? V1Colors.foreground
+                          : V1Colors.mutedForeground,
                     ),
                   ),
                 ),
@@ -187,7 +187,7 @@ class _Row extends StatelessWidget {
                   time,
                   style: const TextStyle(
                     fontSize: 12,
-                    color: AppColors.mutedForeground,
+                    color: V1Colors.mutedForeground,
                   ),
                 ),
               ),

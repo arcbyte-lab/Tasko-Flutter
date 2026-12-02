@@ -7,6 +7,7 @@ import 'package:http/http.dart' show ClientException;
 
 import 'auth/login_screen.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/appearance_cubit.dart';
 import 'core/toast.dart';
 import 'tasks/home_cubit.dart';
 import 'tasks/http_tasks_api.dart';
@@ -20,7 +21,9 @@ void main() {
     debugPrint('$error\n$stack');
     return toastError(_navigator.currentState?.overlay, error);
   };
-  runApp(const TaskoApp());
+  runApp(
+    BlocProvider(create: (_) => AppearanceCubit(), child: const TaskoApp()),
+  );
 }
 
 /// Shows an error no screen handled, so nothing fails silently: the
@@ -92,7 +95,15 @@ class _TaskoAppState extends State<TaskoApp> {
     return MaterialApp(
       title: 'Tasko',
       debugShowCheckedModeBanner: false,
-      theme: appTheme,
+      // System follows the phone, live: MaterialApp picks darkTheme or
+      // lightTheme from the platform brightness and rebuilds when it changes.
+      theme: lightTheme,
+      darkTheme: darkTheme,
+      themeMode: context.watch<AppearanceCubit>().state,
+      // Every screen is still v1 and draws with V1Colors, so it keeps the v1
+      // light theme. ponytail: one wrapper for all of v1; when the first v2
+      // screen lands (B32/B33), move this to the v1 screens that are left.
+      builder: (context, child) => Theme(data: v1Theme, child: child!),
       navigatorKey: _navigator,
       home: _ready == null
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))

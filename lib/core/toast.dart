@@ -19,7 +19,7 @@ void showToastOn(OverlayState overlay, String text) {
       bottom: 16 + MediaQuery.viewPaddingOf(context).bottom,
       child: IgnorePointer(
         child: Material(
-          color: AppColors.foreground,
+          color: V1Colors.foreground,
           elevation: 6,
           borderRadius: BorderRadius.circular(6),
           child: Padding(

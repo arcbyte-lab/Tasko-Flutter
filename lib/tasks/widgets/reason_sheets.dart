@@ -80,7 +80,7 @@ class _ProofList extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w500,
-                                    color: AppColors.accentForeground,
+                                    color: V1Colors.accentForeground,
                                   ),
                                 ),
                               ),
@@ -91,7 +91,7 @@ class _ProofList extends StatelessWidget {
                           '${shortDate(proofs[i].createdAt, today)}',
                           style: const TextStyle(
                             fontSize: 12,
-                            color: AppColors.mutedForeground,
+                            color: V1Colors.mutedForeground,
                           ),
                         ),
                       ],
@@ -235,7 +235,7 @@ class _ReasonFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(6),
-      borderSide: const BorderSide(color: AppColors.border),
+      borderSide: const BorderSide(color: V1Colors.border),
     );
     return SafeArea(
       child: Padding(
@@ -262,14 +262,14 @@ class _ReasonFrame extends StatelessWidget {
                 children: const [
                   TextSpan(
                     text: 'required',
-                    style: TextStyle(color: AppColors.destructive),
+                    style: TextStyle(color: V1Colors.destructive),
                   ),
                 ],
               ),
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
-                color: AppColors.mutedForeground,
+                color: V1Colors.mutedForeground,
               ),
             ),
             const SizedBox(height: 6),
@@ -291,7 +291,7 @@ class _ReasonFrame extends StatelessWidget {
               onPressed: onSubmit,
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(44),
-                backgroundColor: destructive ? AppColors.destructive : null,
+                backgroundColor: destructive ? V1Colors.destructive : null,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(6),
                 ),
@@ -322,7 +322,7 @@ class _Row extends StatelessWidget {
     child: Container(
       height: 44,
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.border)),
+        border: Border(bottom: BorderSide(color: V1Colors.border)),
       ),
       child: Row(
         children: [
@@ -331,7 +331,7 @@ class _Row extends StatelessWidget {
               label,
               style: const TextStyle(
                 fontSize: 13,
-                color: AppColors.mutedForeground,
+                color: V1Colors.mutedForeground,
               ),
             ),
           ),
@@ -339,7 +339,7 @@ class _Row extends StatelessWidget {
             value,
             style: TextStyle(
               fontSize: 15,
-              color: onTap == null ? AppColors.foreground : AppColors.primary,
+              color: onTap == null ? V1Colors.foreground : V1Colors.primary,
             ),
           ),
         ],

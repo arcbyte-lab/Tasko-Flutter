@@ -24,7 +24,7 @@ void main() {
     cubit = HomeCubit(api, now: () => now);
     await tester.pumpWidget(
       MaterialApp(
-        theme: appTheme,
+        theme: v1Theme,
         home: RepositoryProvider<TasksApi>.value(
           value: api,
           child: BlocProvider.value(
@@ -237,7 +237,7 @@ void main() {
     await tester.tap(find.byTooltip('Expand calendar'));
     await tester.pumpAndSettle();
     expect(disc(7), const Color(0xFF2563EB)); // today, blue in full screen
-    expect(disc(8), AppColors.secondary); // every other day is a grey disc
+    expect(disc(8), V1Colors.secondary); // every other day is a grey disc
     expect(ringOf(tester, 14), isNotEmpty);
     expect(ringOf(tester, 7), contains(DayMark.review));
 
@@ -254,7 +254,7 @@ void main() {
                     .decoration
                 as BoxDecoration)
             .color;
-    expect(pill('Write onboarding copy'), AppColors.accent);
+    expect(pill('Write onboarding copy'), V1Colors.accent);
     expect(pill('Review PR #42'), const Color(0xFFFEF3C7));
     // the grabber and the rounded top are there
     expect(find.byType(ClipRRect), findsWidgets);
@@ -448,7 +448,7 @@ void main() {
           if (method != #drawRect) return false;
           // Compared as ARGB: Paint hands back a rebuilt, float-based Color.
           final color = (args[1] as Paint).color.toARGB32();
-          if (color != AppColors.primary.toARGB32()) return false;
+          if (color != V1Colors.primary.toARGB32()) return false;
           found = args[0] as Rect;
           return true;
         }),

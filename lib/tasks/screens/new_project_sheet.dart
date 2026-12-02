@@ -20,7 +20,7 @@ Future<TaskTab?> showNewProjectSheet(
   isScrollControlled: true,
   useSafeArea: true,
   showDragHandle: true,
-  backgroundColor: AppColors.background,
+  backgroundColor: V1Colors.background,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
   ),
@@ -84,11 +84,11 @@ class _NewProjectFormState extends State<NewProjectForm> {
             style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w600,
-              color: AppColors.foreground,
+              color: V1Colors.foreground,
             ),
             decoration: const InputDecoration.collapsed(
               hintText: 'new project',
-              hintStyle: TextStyle(color: AppColors.placeholder),
+              hintStyle: TextStyle(color: V1Colors.placeholder),
             ),
           ),
           const SizedBox(height: 32),

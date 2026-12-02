@@ -111,16 +111,16 @@ class ActivityView extends StatelessWidget {
     final items = state.items;
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: V1Colors.background,
         surfaceTintColor: Colors.transparent,
-        foregroundColor: AppColors.foreground,
+        foregroundColor: V1Colors.foreground,
         titleSpacing: 0,
         title: Text(
           '$_name activity',
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
         ),
-        shape: const Border(bottom: BorderSide(color: AppColors.border)),
+        shape: const Border(bottom: BorderSide(color: V1Colors.border)),
       ),
       body: switch (items) {
         null => const Center(child: CircularProgressIndicator()),
@@ -132,7 +132,7 @@ class ActivityView extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.history, size: 40, color: AppColors.controlBorder),
+                Icon(Icons.history, size: 40, color: V1Colors.controlBorder),
                 SizedBox(height: 12),
                 Text(
                   'no activity yet',
@@ -143,7 +143,7 @@ class ActivityView extends StatelessWidget {
                   'changes from now on show up here',
                   style: TextStyle(
                     fontSize: 13,
-                    color: AppColors.mutedForeground,
+                    color: V1Colors.mutedForeground,
                   ),
                 ),
               ],
@@ -227,7 +227,7 @@ class _EntryRow extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppColors.border)),
+          border: Border(bottom: BorderSide(color: V1Colors.border)),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -255,7 +255,7 @@ class _EntryRow extends StatelessWidget {
                     // Times in mono, as on the repeat screen (hifi H9).
                     style: const TextStyle(
                       fontSize: 12,
-                      color: AppColors.mutedForeground,
+                      color: V1Colors.mutedForeground,
                     ),
                   ),
                 ],
