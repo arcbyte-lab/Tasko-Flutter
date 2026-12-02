@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../core/theme/app_theme.dart';
-import '../../core/toast.dart';
+import '../../account/appearance_page.dart' show BackPill;
+import '../../core/theme/app_colors.dart';
 import '../discussion_cubit.dart';
 import '../home_cubit.dart';
 import '../models.dart';
 import '../task_rules.dart';
 import '../tasks_api.dart';
-import 'repeating_screen.dart' show Avatar;
+import '../widgets/comment_row.dart';
 import 'task_detail_sheet.dart';
 
 /// The Discussion tab of the app shell (B32). It loads the list each time
@@ -38,6 +38,7 @@ class DiscussionTab extends StatelessWidget {
               context,
               api: api,
               task: task,
+              place: d.tabName,
               today: state.today,
             );
             await cubit.load();
@@ -48,7 +49,7 @@ class DiscussionTab extends StatelessWidget {
   }
 }
 
-/// The list, drawn from plain state.
+/// The list (frame `discussion ! default`), drawn from plain state.
 class DiscussionListView extends StatelessWidget {
   const DiscussionListView({
     super.key,
@@ -67,84 +68,88 @@ class DiscussionListView extends StatelessWidget {
   final ValueChanged<Discussion> onOpen;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Column(
-      children: [
-        const _Header('DISCUSSION'),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: TextField(
-            onChanged: onSearch,
-            style: const TextStyle(fontSize: 15),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: 'Search by task name or code',
-              hintStyle: const TextStyle(color: V1Colors.placeholder),
-              prefixIcon: const Icon(
-                Icons.search,
-                color: V1Colors.mutedForeground,
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(6),
-                borderSide: const BorderSide(color: V1Colors.border),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(6),
-                borderSide: const BorderSide(color: V1Colors.primary, width: 2),
-              ),
-            ),
-          ),
-        ),
-        Expanded(
-          child: switch (list) {
-            null => const Center(child: CircularProgressIndicator()),
-            DiscussionList(discussions: []) => const Center(
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final l = list;
+    return ColoredBox(
+      color: c.surfaceBase,
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(15, 78, 15, 12),
               child: Text(
-                'no discussions yet',
-                style: TextStyle(fontSize: 15, color: V1Colors.mutedForeground),
+                'Discussion',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: -1,
+                  color: c.textStrong,
+                ),
               ),
             ),
-            final l => ListView(
-              padding: const EdgeInsets.only(bottom: 16),
-              children: [
-                for (final d in l.discussions)
-                  _Row(d, me: me, now: now, onTap: () => onOpen(d)),
-              ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(15, 4, 15, 8),
+              child: SizedBox(
+                height: 32,
+                child: TextField(
+                  onChanged: onSearch,
+                  style: TextStyle(fontSize: 14, color: c.textStrong),
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: c.surfaceRaised,
+                    contentPadding: EdgeInsets.zero,
+                    hintText: 'Search by task name or code',
+                    hintStyle: TextStyle(color: c.textSubtle),
+                    prefixIcon: Icon(Icons.search, color: c.iconDefault),
+                    prefixIconConstraints: const BoxConstraints(minWidth: 32),
+                    border: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(100)),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
             ),
-          },
+            Expanded(
+              child: switch (l) {
+                null => const Center(child: CircularProgressIndicator()),
+                DiscussionList(discussions: []) => Center(
+                  child: Text(
+                    'no discussions yet',
+                    style: TextStyle(fontSize: 15, color: c.textMuted),
+                  ),
+                ),
+                _ => ListView(
+                  padding: const EdgeInsets.fromLTRB(15, 8, 15, 16),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(0, 6, 0, 10),
+                      child: Text(
+                        l.unread > 0
+                            ? '${l.unread} UNREAD'
+                            : '${l.discussions.length} DISCUSSIONS',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: 0.5,
+                          color: c.textMuted,
+                        ),
+                      ),
+                    ),
+                    for (final d in l.discussions)
+                      _Row(d, me: me, now: now, onTap: () => onOpen(d)),
+                  ],
+                ),
+              },
+            ),
+          ],
         ),
-      ],
-    ),
-  );
-}
-
-/// "DISCUSSION" on black, as the top bar of home.
-class _Header extends StatelessWidget {
-  const _Header(this.title);
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    color: Colors.black,
-    padding: EdgeInsets.fromLTRB(
-      16,
-      MediaQuery.viewPaddingOf(context).top,
-      16,
-      0,
-    ),
-    height: 61 + MediaQuery.viewPaddingOf(context).top,
-    alignment: Alignment.centerLeft,
-    child: Text(
-      title,
-      style: const TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.w500,
-        letterSpacing: -1,
-        color: Colors.white,
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Row extends StatelessWidget {
@@ -162,114 +167,119 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final unread = d.unread > 0;
     final mine = d.lastAuthor.id == me.id;
     final text = d.lastBody.isEmpty ? 'sent an attachment' : d.lastBody;
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        color: unread ? V1Colors.muted : null,
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _Person(d.lastAuthor, me: mine, radius: 20),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          d.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: unread
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        relativeTime(d.lastAt, now),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: V1Colors.mutedForeground,
-                        ),
-                      ),
-                      if (unread) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          key: const Key('unread-dot'),
-                          width: 6,
-                          height: 6,
-                          decoration: const BoxDecoration(
-                            color: V1Colors.destructive,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  if (d.code != null)
+    return Material(
+      // The frame's #1C1C1C: a step from the page towards raised.
+      color: unread
+          ? Color.lerp(c.surfaceBase, c.surfaceRaised, 0.47)
+          : Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 12, 12, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _Initial(d.lastAuthor, me: mine),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      d.code!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: V1Colors.mutedForeground,
+                      d.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
+                        color: unread ? c.textStrong : c.textDefault,
                       ),
                     ),
-                  Text(
-                    '${mine ? 'You' : d.lastAuthor.name}: $text',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                ],
+                    const SizedBox(height: 3),
+                    Text(
+                      '${mine ? 'You' : d.lastAuthor.name}: $text',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, color: c.textDefault),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      [?d.code, relativeTime(d.lastAt, now)].join(' · '),
+                      style: TextStyle(fontSize: 12, color: c.textSubtle),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              if (unread) ...[
+                const SizedBox(width: 12),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Container(
+                    key: const Key('unread-dot'),
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: c.actionDanger,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// The viewer's avatar is solid blue; everyone else's is the light one.
-class _Person extends StatelessWidget {
-  const _Person(this.user, {required this.me, required this.radius});
+/// The list's 32px initial: blue for the viewer, a colour per person
+/// otherwise, as drawn.
+class _Initial extends StatelessWidget {
+  const _Initial(this.user, {required this.me});
 
   final User user;
   final bool me;
-  final double radius;
+
+  // The frame's avatar fills. They sit under white text in both themes.
+  static const _colors = [
+    Color(0xFF059669),
+    Color(0xFF7C3AED),
+    Color(0xFFD97706),
+    Color(0xFFDB2777),
+    Color(0xFF0891B2),
+  ];
 
   @override
-  Widget build(BuildContext context) => me
-      ? CircleAvatar(
-          radius: radius,
-          backgroundColor: const Color(0xFF2563EB),
-          child: Text(
-            user.name[0].toUpperCase(),
-            style: TextStyle(
-              fontSize: radius - 4,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
-        )
-      : Avatar(user, radius: radius);
+  Widget build(BuildContext context) => CircleAvatar(
+    radius: 16,
+    backgroundColor: me
+        ? const Color(0xFF2563EB)
+        : _colors[user.id % _colors.length],
+    child: Text(
+      user.name.characters.first.toUpperCase(),
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: Colors.white,
+      ),
+    ),
+  );
 }
 
 /// Pushes one conversation, over the nav bar. Opening it marks it read.
+/// [place] is the task's project or division, for the pill.
 Future<void> openConversation(
   BuildContext context, {
   required TasksApi api,
   required Task task,
+  required String place,
   required DateTime today,
 }) async {
   final cubit = ConversationCubit(api, task)..load();
@@ -280,10 +290,10 @@ Future<void> openConversation(
         child: BlocBuilder<ConversationCubit, ConversationState>(
           builder: (context, state) => ConversationView(
             task: task,
+            place: place,
             state: state,
             now: DateTime.now(),
             onSend: cubit.send,
-            onAttach: () => showToast(context, 'attachments come with Media'),
             onOpenTask: () => showTaskDetailSheet(
               context,
               api: api,
@@ -298,23 +308,30 @@ Future<void> openConversation(
   await cubit.close();
 }
 
-/// A task's comments as a chat (hifi H13).
+/// A task's comments as comment rows (frame `discussion ! conversation`):
+/// newest at the bottom, by the composer. Tapping the task name opens its
+/// detail.
 class ConversationView extends StatefulWidget {
   const ConversationView({
     super.key,
     required this.task,
+    required this.place,
     required this.state,
     required this.now,
     required this.onSend,
-    required this.onAttach,
+    this.onAttach,
     required this.onOpenTask,
   });
 
   final Task task;
+  final String place;
   final ConversationState state;
   final DateTime now;
   final Future<void> Function(String text) onSend;
-  final VoidCallback onAttach;
+
+  /// Null shows attach muted: photos in comments wait on the owner's call
+  /// at the end of phase 2.
+  final VoidCallback? onAttach;
   final VoidCallback onOpenTask;
 
   @override
@@ -346,135 +363,160 @@ class _ConversationViewState extends State<ConversationView> {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final me = widget.state.me;
     final items = <Widget>[
-      const Padding(
-        padding: EdgeInsets.symmetric(vertical: 12),
-        child: Center(
-          child: Text(
-            'Start of conversation',
-            style: TextStyle(
-              fontSize: 13,
-              fontStyle: FontStyle.italic,
-              color: V1Colors.mutedForeground,
-            ),
-          ),
+      Center(
+        child: Text(
+          'Start of conversation',
+          style: TextStyle(fontSize: 12, color: c.textSubtle),
         ),
       ),
     ];
     DateTime? last;
-    for (final c in widget.state.comments) {
-      final day = dateOnly(c.createdAt);
+    for (final comment in widget.state.comments) {
+      final day = dateOnly(comment.createdAt);
       if (last != day) {
-        items.add(_DatePill(_day(c.createdAt)));
+        items.add(_DatePill(_day(comment.createdAt)));
         last = day;
       }
-      items.add(
-        _Bubble(
-          c,
-          mine: c.author.id == me?.id,
-          label: relativeTime(c.createdAt, widget.now),
-        ),
-      );
+      items.add(CommentRow(comment, mine: comment.author.id == me?.id));
     }
 
     return Scaffold(
+      backgroundColor: c.surfaceBase,
       body: SafeArea(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    tooltip: 'Back',
-                    icon: const Icon(Icons.arrow_back),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              padding: const EdgeInsets.fromLTRB(15, 8, 15, 14),
+              child: BackPill(
+                () => Navigator.of(context).pop(),
+                label: 'DISCUSSION',
+              ),
+            ),
+            InkWell(
+              onTap: widget.onOpenTask,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(15, 8, 15, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.task.name,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: -1,
+                        color: c.textStrong,
+                      ),
+                    ),
+                    Row(
                       children: [
-                        Text(
-                          widget.task.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        if (widget.task.code != null)
+                        if (widget.task.code case final code?) ...[
                           Text(
-                            widget.task.code!,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: V1Colors.mutedForeground,
+                            code,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: c.textStrong,
                             ),
                           ),
+                          const SizedBox(width: 8),
+                        ],
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                          decoration: ShapeDecoration(
+                            shape: StadiumBorder(
+                              side: BorderSide(color: c.borderDefault),
+                            ),
+                          ),
+                          child: Text(
+                            widget.place,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: c.textStrong,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
-                  ),
-                  IconButton(
-                    onPressed: widget.onOpenTask,
-                    tooltip: 'Open task',
-                    icon: const Icon(
-                      Icons.open_in_new,
-                      color: V1Colors.mutedForeground,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             Expanded(
               child: widget.state.loading
                   ? const Center(child: CircularProgressIndicator())
                   // Newest at the bottom, where the field is.
-                  : ListView(
+                  : ListView.separated(
                       reverse: true,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      children: items.reversed.toList(),
+                      padding: const EdgeInsets.fromLTRB(15, 16, 15, 16),
+                      itemCount: items.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 14),
+                      itemBuilder: (_, i) => items[items.length - 1 - i],
                     ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: TextField(
-                controller: _field,
-                minLines: 1,
-                maxLines: 4,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _send(),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: 'Write feedback or a progress update',
-                  hintStyle: const TextStyle(color: V1Colors.placeholder),
-                  prefixIcon: IconButton(
-                    onPressed: widget.onAttach,
-                    tooltip: 'Attach',
-                    icon: const Icon(
-                      Icons.attach_file,
-                      color: V1Colors.mutedForeground,
+              padding: const EdgeInsets.fromLTRB(15, 0, 15, 12),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(4, 6, 6, 6),
+                decoration: BoxDecoration(
+                  color: c.surfaceRaised,
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Row(
+                  children: [
+                    IconButton(
+                      onPressed: widget.onAttach,
+                      tooltip: 'Attach',
+                      icon: Icon(
+                        Icons.attach_file,
+                        color: widget.onAttach == null
+                            ? c.textDisabled
+                            : c.iconDefault,
+                      ),
                     ),
-                  ),
-                  suffixIcon: IconButton(
-                    onPressed: _send,
-                    tooltip: 'Send',
-                    icon: const Icon(
-                      Icons.send_outlined,
-                      color: V1Colors.primary,
+                    Expanded(
+                      child: TextField(
+                        controller: _field,
+                        minLines: 1,
+                        maxLines: 4,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (_) => _send(),
+                        style: TextStyle(fontSize: 15, color: c.textStrong),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          border: InputBorder.none,
+                          hintText: 'Write a comment…',
+                          hintStyle: TextStyle(color: c.textSubtle),
+                        ),
+                      ),
                     ),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(6),
-                    borderSide: const BorderSide(color: V1Colors.border),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(6),
-                    borderSide: const BorderSide(
-                      color: V1Colors.primary,
-                      width: 2,
+                    const SizedBox(width: 8),
+                    IconButton(
+                      onPressed: _send,
+                      tooltip: 'Send',
+                      style: IconButton.styleFrom(
+                        backgroundColor: c.actionPrimary,
+                        fixedSize: const Size(36, 36),
+                        minimumSize: const Size(36, 36),
+                        padding: EdgeInsets.zero,
+                      ),
+                      icon: Icon(
+                        Icons.send_outlined,
+                        size: 20,
+                        color: c.textOnColor,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -485,105 +527,23 @@ class _ConversationViewState extends State<ConversationView> {
   }
 }
 
+/// "Nov 5" in a raised pill, between days.
 class _DatePill extends StatelessWidget {
   const _DatePill(this.text);
 
   final String text;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        decoration: BoxDecoration(
-          color: V1Colors.secondary,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          text,
-          style: const TextStyle(
-            fontSize: 13,
-            color: V1Colors.secondaryForeground,
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _Bubble extends StatelessWidget {
-  const _Bubble(this.c, {required this.mine, required this.label});
-
-  final Comment c;
-  final bool mine;
-  final String label;
-
-  @override
   Widget build(BuildContext context) {
-    final bubble = Flexible(
+    final c = AppColors.of(context);
+    return Center(
       child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-        decoration: BoxDecoration(
-          color: mine ? V1Colors.accent : V1Colors.secondary,
-          borderRadius: BorderRadius.circular(16),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+        decoration: ShapeDecoration(
+          color: c.surfaceRaised,
+          shape: const StadiumBorder(),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: mine ? 'You' : c.author.name,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: mine ? V1Colors.accentForeground : null,
-                    ),
-                  ),
-                  TextSpan(
-                    text: '  $label',
-                    style: const TextStyle(
-                      color: V1Colors.mutedForeground,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-              style: const TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              c.body,
-              style: TextStyle(
-                fontSize: 15,
-                color: mine ? V1Colors.accentForeground : V1Colors.foreground,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        mainAxisAlignment: mine
-            ? MainAxisAlignment.end
-            : MainAxisAlignment.start,
-        children: mine
-            ? [
-                const SizedBox(width: 48),
-                bubble,
-                const SizedBox(width: 8),
-                _Person(c.author, me: true, radius: 16),
-              ]
-            : [
-                _Person(c.author, me: false, radius: 16),
-                const SizedBox(width: 8),
-                bubble,
-                const SizedBox(width: 48),
-              ],
+        child: Text(text, style: TextStyle(fontSize: 12, color: c.textMuted)),
       ),
     );
   }
