@@ -34,7 +34,7 @@ void main() {
     final api = FakeTasksApi(today: now);
     await tester.pumpWidget(
       MaterialApp(
-        theme: v1Theme,
+        theme: darkTheme,
         home: RepositoryProvider<TasksApi>.value(
           value: api,
           child: BlocProvider(

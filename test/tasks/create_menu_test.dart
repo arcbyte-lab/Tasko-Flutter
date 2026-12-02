@@ -101,7 +101,7 @@ void main() {
     await tester.tap(find.text('New Recurring Task'));
     await tester.pumpAndSettle();
     expect(find.byType(CreateTaskForm), findsOneWidget);
-    expect(find.text('repeat'), findsOneWidget);
+    expect(find.byTooltip('Repeat'), findsOneWidget);
   });
 
   testWidgets('New Project makes a project and adds its chip', (tester) async {

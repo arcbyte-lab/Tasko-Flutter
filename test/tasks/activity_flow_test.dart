@@ -25,7 +25,7 @@ void main() {
     final api = FakeTasksApi(today: now);
     await tester.pumpWidget(
       MaterialApp(
-        theme: v1Theme,
+        theme: darkTheme,
         home: RepositoryProvider<TasksApi>.value(
           value: api,
           child: BlocProvider(
@@ -51,7 +51,7 @@ void main() {
     final tabs = await api.myTabs();
     await tester.pumpWidget(
       MaterialApp(
-        theme: v1Theme,
+        theme: darkTheme,
         home: RepositoryProvider<TasksApi>.value(
           value: api,
           child: Builder(
@@ -189,7 +189,7 @@ void main() {
       VoidCallback onMore,
     ) => tester.pumpWidget(
       MaterialApp(
-        theme: v1Theme,
+        theme: darkTheme,
         home: ActivityView(
           scope: const TabLog(FakeTasksApi.tech),
           state: state,

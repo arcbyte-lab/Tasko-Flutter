@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../models.dart';
 import '../task_rules.dart';
+import 'task_badges.dart';
 
 /// Opens [child] as a second sheet over the create sheet. Resolves to the
 /// value passed to [PickerFrame.onDone], or null on cancel.
@@ -15,14 +17,15 @@ Future<T?> showPicker<T>(BuildContext context, Widget child) =>
       // Keeps a tall sheet (keyboard up) clear of the status bar.
       useSafeArea: true,
       showDragHandle: true,
-      backgroundColor: V1Colors.background,
-      shape: const RoundedRectangleBorder(
+      backgroundColor: sheetFill(context),
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
       builder: (_) => child,
     );
 
-/// A picker's label, body, then "cancel" and "done" side by side.
+/// A picker sheet (v2 frames `… ! … -sheet`): its label, the body, then
+/// "Cancel" and "Done" at the bottom right.
 class PickerFrame extends StatelessWidget {
   const PickerFrame({
     super.key,
@@ -37,52 +40,46 @@ class PickerFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(6),
-    );
-    // Inter again: a button's textStyle replaces the theme's, family included.
-    const text = TextStyle(fontSize: 15, fontWeight: FontWeight.w500);
+    final c = AppColors.of(context);
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          20,
+          15,
           0,
-          20,
-          16 + MediaQuery.viewInsetsOf(context).bottom,
+          15,
+          8 + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(label, style: groupLabelStyle()),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 0.5,
+                color: c.textMuted,
+              ),
+            ),
             const SizedBox(height: 8),
             Flexible(child: child),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
             Row(
+              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(44),
-                      shape: shape,
-                      foregroundColor: V1Colors.foreground,
-                      side: const BorderSide(color: V1Colors.border),
-                      textStyle: text,
-                    ),
-                    child: const Text('cancel'),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(
+                    'Cancel',
+                    style: TextStyle(fontSize: 15, color: c.textDefault),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: onDone,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(44),
-                      shape: shape,
-                      textStyle: text,
-                    ),
-                    child: const Text('done'),
+                TextButton(
+                  onPressed: onDone,
+                  child: Text(
+                    'Done',
+                    style: TextStyle(fontSize: 15, color: c.actionPrimary),
                   ),
                 ),
               ],
@@ -115,19 +112,19 @@ class _TabPickerState extends State<TabPicker> {
       onTap: () => setState(() => _value = t),
       child: Container(
         height: 46,
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: V1Colors.border)),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: _c(context).borderDefault)),
         ),
         child: Row(
           children: [
-            Expanded(child: Text(t.name, style: const TextStyle(fontSize: 15))),
+            Expanded(child: Text(t.name, style: TextStyle(fontSize: 15))),
             Radio<TaskTab>(value: t),
           ],
         ),
       ),
     );
     Widget label(String text) => Padding(
-      padding: const EdgeInsets.only(top: 12, bottom: 4),
+      padding: EdgeInsets.only(top: 12, bottom: 4),
       child: Text(text, style: groupLabelStyle()),
     );
     final projects = widget.tabs.where((t) => t.kind == TabKind.project);
@@ -165,9 +162,12 @@ class PriorityBars extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fill = priority == Priority.urgent
-        ? V1Colors.destructive
-        : V1Colors.primary;
+    final c = AppColors.of(context);
+    final fill = switch (priority) {
+      Priority.low => c.actionPrimary,
+      Priority.medium => c.tintAmberText,
+      Priority.high || Priority.urgent => c.tintRedText,
+    };
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -178,7 +178,7 @@ class PriorityBars extends StatelessWidget {
             height: 6.0 + i * 3,
             margin: const EdgeInsets.only(right: 2),
             decoration: BoxDecoration(
-              color: i <= priority.index ? fill : V1Colors.controlBorder,
+              color: i <= priority.index ? fill : c.textFaint,
               borderRadius: BorderRadius.circular(1),
             ),
           ),
@@ -214,15 +214,20 @@ class _PriorityPickerState extends State<PriorityPicker> {
               onTap: () => setState(() => _value = p),
               child: Container(
                 height: 46,
-                decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: V1Colors.border)),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: _c(context).borderDefault),
+                  ),
                 ),
                 child: Row(
                   children: [
                     PriorityBars(p),
-                    const SizedBox(width: 12),
+                    SizedBox(width: 12),
                     Expanded(
-                      child: Text(p.name, style: const TextStyle(fontSize: 15)),
+                      child: Text(
+                        PriorityBadge.label(p),
+                        style: const TextStyle(fontSize: 15),
+                      ),
                     ),
                     Radio<Priority>(value: p),
                   ],
@@ -249,7 +254,7 @@ class DueDatePicker extends StatefulWidget {
 class _DueDatePickerState extends State<DueDatePicker> {
   late DateTime? _day = widget.initial;
   late TimeOfDay _time = widget.initial == null
-      ? const TimeOfDay(hour: 9, minute: 0)
+      ? TimeOfDay(hour: 9, minute: 0)
       : TimeOfDay.fromDateTime(widget.initial!);
   late DateTime _month = DateTime(
     (widget.initial ?? widget.today).year,
@@ -261,15 +266,15 @@ class _DueDatePickerState extends State<DueDatePicker> {
     final leading = _month.weekday - 1;
     final days = DateTime(_month.year, _month.month + 1, 0).day;
     final rows = ((leading + days) / 7).ceil();
-    const muted = TextStyle(
+    final muted = TextStyle(
       fontSize: 12,
       fontWeight: FontWeight.w500,
-      color: V1Colors.mutedForeground,
+      color: _c(context).textMuted,
     );
 
     Widget cell(int index) {
       final day = index - leading + 1;
-      if (day < 1 || day > days) return const Expanded(child: SizedBox());
+      if (day < 1 || day > days) return Expanded(child: SizedBox());
       final date = DateTime(_month.year, _month.month, day);
       final selected = _day != null && isSameDay(_day!, date);
       return Expanded(
@@ -289,16 +294,16 @@ class _DueDatePickerState extends State<DueDatePicker> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: selected ? V1Colors.primary : null,
+                    color: selected ? _c(context).actionPrimary : null,
                     border: !selected && isSameDay(date, widget.today)
-                        ? Border.all(color: V1Colors.foreground)
+                        ? Border.all(color: _c(context).textStrong)
                         : null,
                   ),
                   child: Text(
                     '$day',
                     style: TextStyle(
                       fontSize: 15,
-                      color: selected ? Colors.white : V1Colors.foreground,
+                      color: selected ? Colors.white : _c(context).textStrong,
                     ),
                   ),
                 ),
@@ -330,13 +335,13 @@ class _DueDatePickerState extends State<DueDatePicker> {
                 onPressed: () => setState(
                   () => _month = DateTime(_month.year, _month.month - 1),
                 ),
-                icon: const Icon(Icons.chevron_left),
+                icon: Icon(Icons.chevron_left),
               ),
               Expanded(
                 child: Text(
                   '${monthNames[_month.month - 1]} ${_month.year}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 15),
+                  style: TextStyle(fontSize: 15),
                 ),
               ),
               IconButton(
@@ -344,27 +349,25 @@ class _DueDatePickerState extends State<DueDatePicker> {
                 onPressed: () => setState(
                   () => _month = DateTime(_month.year, _month.month + 1),
                 ),
-                icon: const Icon(Icons.chevron_right),
+                icon: Icon(Icons.chevron_right),
               ),
             ],
           ),
           Row(
             children: [
-              for (final d in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+              for (final d in ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
                 Expanded(
                   child: Center(child: Text(d, style: muted)),
                 ),
             ],
           ),
-          const SizedBox(height: 4),
+          SizedBox(height: 4),
           for (var r = 0; r < rows; r++)
             Row(children: [for (var c = 0; c < 7; c++) cell(r * 7 + c)]),
-          const Divider(height: 17),
+          Divider(height: 17),
           Row(
             children: [
-              const Expanded(
-                child: Text('time', style: TextStyle(fontSize: 15)),
-              ),
+              Expanded(child: Text('Time', style: TextStyle(fontSize: 15))),
               OutlinedButton.icon(
                 onPressed: () async {
                   final t = await showTimePicker(
@@ -374,16 +377,16 @@ class _DueDatePickerState extends State<DueDatePicker> {
                   if (t != null) setState(() => _time = t);
                 },
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: V1Colors.foreground,
-                  side: const BorderSide(color: V1Colors.border),
+                  foregroundColor: _c(context).textStrong,
+                  side: BorderSide(color: _c(context).borderDefault),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(6),
                   ),
                 ),
-                icon: const Icon(
+                icon: Icon(
                   Icons.schedule,
                   size: 18,
-                  color: V1Colors.mutedForeground,
+                  color: _c(context).textMuted,
                 ),
                 label: Text(formatTime(_time)),
               ),
@@ -431,10 +434,10 @@ class _AssigneePickerState extends State<AssigneePicker> {
         children: [
           TextField(
             onChanged: (v) => setState(() => _query = v),
-            style: const TextStyle(fontSize: 15),
-            decoration: _searchDecoration('search members'),
+            style: TextStyle(fontSize: 15),
+            decoration: _searchDecoration(context, 'Search members'),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           Flexible(
             child: ListView(
               shrinkWrap: true,
@@ -456,20 +459,21 @@ class _AssigneePickerState extends State<AssigneePicker> {
   }
 }
 
-InputDecoration _searchDecoration(String hint) => InputDecoration(
-  hintText: hint,
-  hintStyle: const TextStyle(color: V1Colors.placeholder),
-  prefixIcon: const Icon(Icons.search, color: V1Colors.mutedForeground),
-  isDense: true,
-  border: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(6),
-    borderSide: const BorderSide(color: V1Colors.border),
-  ),
-  enabledBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(6),
-    borderSide: const BorderSide(color: V1Colors.border),
-  ),
-);
+InputDecoration _searchDecoration(BuildContext context, String hint) =>
+    InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(color: _c(context).textSubtle),
+      prefixIcon: Icon(Icons.search, color: _c(context).textMuted),
+      isDense: true,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(6),
+        borderSide: BorderSide(color: _c(context).borderDefault),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(6),
+        borderSide: BorderSide(color: _c(context).borderDefault),
+      ),
+    );
 
 /// Everyone active, searched on the server, for adding a project member
 /// (arcbyte decision 0010). [exclude] are the current members. Resolves to
@@ -530,17 +534,17 @@ class _UserSearchPickerState extends State<UserSearchPicker> {
           autofocus: true,
           onChanged: (v) {
             _debounce?.cancel();
-            _debounce = Timer(const Duration(milliseconds: 300), () => _run(v));
+            _debounce = Timer(Duration(milliseconds: 300), () => _run(v));
           },
-          style: const TextStyle(fontSize: 15),
-          decoration: _searchDecoration('search people'),
+          style: TextStyle(fontSize: 15),
+          decoration: _searchDecoration(context, 'Search people'),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         Flexible(
           child: ListView(
             shrinkWrap: true,
             children: [
-              for (final u in _found ?? const <User>[])
+              for (final u in _found ?? <User>[])
                 MemberRow(
                   user: u,
                   subtitle: u.email ?? '',
@@ -578,48 +582,47 @@ class MemberRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: selected ? V1Colors.accent : Colors.transparent,
+    color: selected ? _c(context).tintBlueBg : Colors.transparent,
     borderRadius: BorderRadius.circular(6),
     child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(6),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: Row(
           children: [
             CircleAvatar(
               radius: 16,
-              backgroundColor: isMe ? V1Colors.primary : V1Colors.accent,
+              backgroundColor: isMe
+                  ? _c(context).actionPrimary
+                  : _c(context).tintBlueBg,
               child: Text(
-                (isMe ? 'me' : user.name)[0].toUpperCase(),
+                (isMe ? 'Me' : user.name)[0].toUpperCase(),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: isMe ? Colors.white : V1Colors.accentForeground,
+                  color: isMe ? Colors.white : _c(context).tintBlueText,
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    isMe ? 'me' : user.name,
-                    style: const TextStyle(fontSize: 15),
-                  ),
+                  Text(isMe ? 'Me' : user.name, style: TextStyle(fontSize: 15)),
                   Text(
                     subtitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: V1Colors.mutedForeground,
+                      color: _c(context).textMuted,
                     ),
                   ),
                 ],
               ),
             ),
             if (selected)
-              const Icon(Icons.check, color: V1Colors.primary)
+              Icon(Icons.check, color: _c(context).actionPrimary)
             else
               ?trailing,
           ],
@@ -627,4 +630,12 @@ class MemberRow extends StatelessWidget {
       ),
     ),
   );
+}
+
+AppColors _c(BuildContext context) => AppColors.of(context);
+
+/// The picker and create sheets' fill: a step up from the page, as drawn.
+Color sheetFill(BuildContext context) {
+  final c = AppColors.of(context);
+  return Color.lerp(c.surfaceBase, c.surfaceRaised, 0.47)!;
 }

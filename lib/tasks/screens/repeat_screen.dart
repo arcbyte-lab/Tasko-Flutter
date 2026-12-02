@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_colors.dart';
 import '../models.dart';
 import '../task_rules.dart';
 import '../widgets/pickers.dart';
@@ -67,10 +67,10 @@ class _RepeatScreenState extends State<RepeatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const label = TextStyle(
+    final label = TextStyle(
       fontSize: 13,
       fontWeight: FontWeight.w500,
-      color: V1Colors.mutedForeground,
+      color: AppColors.of(context).textMuted,
     );
     const divider = Divider(height: 25);
     final time = formatTime(TimeOfDay.fromDateTime(widget.due));
@@ -78,44 +78,44 @@ class _RepeatScreenState extends State<RepeatScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: V1Colors.background,
+        backgroundColor: AppColors.of(context).surfaceBase,
         surfaceTintColor: Colors.transparent,
-        foregroundColor: V1Colors.foreground,
+        foregroundColor: AppColors.of(context).textStrong,
         titleSpacing: 0,
-        title: const Text(
+        title: Text(
           'repeat',
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
         ),
-        shape: const Border(bottom: BorderSide(color: V1Colors.border)),
+        shape: Border(
+          bottom: BorderSide(color: AppColors.of(context).borderDefault),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, (_value,)),
-            style: TextButton.styleFrom(
-              textStyle: const TextStyle(fontSize: 15),
-            ),
-            child: const Text('done'),
+            style: TextButton.styleFrom(textStyle: TextStyle(fontSize: 15)),
+            child: Text('done'),
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        padding: EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: [
           Row(
             children: [
-              const Expanded(child: Text('every', style: label)),
+              Expanded(child: Text('every', style: label)),
               _NumberBox(_every, onChanged: () => setState(() {})),
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
               Container(
                 height: 40,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: _fieldBox,
+                padding: EdgeInsets.symmetric(horizontal: 12),
+                decoration: _fieldBox(context),
                 child: DropdownButton<RepeatUnit>(
                   value: _unit,
-                  underline: const SizedBox.shrink(),
-                  style: const TextStyle(
+                  underline: SizedBox.shrink(),
+                  style: TextStyle(
                     fontSize: 15,
-                    color: V1Colors.foreground,
+                    color: AppColors.of(context).textStrong,
                   ),
                   items: [
                     for (final u in RepeatUnit.values)
@@ -134,7 +134,7 @@ class _RepeatScreenState extends State<RepeatScreen> {
             ),
           ],
           divider,
-          const Text('ends', style: label),
+          Text('ends', style: label),
           RadioGroup<_Ends>(
             groupValue: _ends,
             onChanged: (v) => setState(() => _ends = v!),
@@ -142,15 +142,17 @@ class _RepeatScreenState extends State<RepeatScreen> {
               children: [
                 _endsRow(_Ends.never, const [Text('never')]),
                 _endsRow(_Ends.on, [
-                  const Text('on'),
-                  const SizedBox(width: 12),
+                  Text('on'),
+                  SizedBox(width: 12),
                   OutlinedButton(
                     onPressed: _pickUntil,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: _until == null
-                          ? V1Colors.placeholder
-                          : V1Colors.foreground,
-                      side: const BorderSide(color: V1Colors.border),
+                          ? AppColors.of(context).textSubtle
+                          : AppColors.of(context).textStrong,
+                      side: BorderSide(
+                        color: AppColors.of(context).borderDefault,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(6),
                       ),
@@ -161,14 +163,14 @@ class _RepeatScreenState extends State<RepeatScreen> {
                   ),
                 ]),
                 _endsRow(_Ends.after, [
-                  const Text('after'),
-                  const SizedBox(width: 12),
+                  Text('after'),
+                  SizedBox(width: 12),
                   _NumberBox(
                     _count,
                     onChanged: () => setState(() => _ends = _Ends.after),
                   ),
-                  const SizedBox(width: 12),
-                  const Flexible(child: Text('occurrences')),
+                  SizedBox(width: 12),
+                  Flexible(child: Text('occurrences')),
                 ]),
               ],
             ),
@@ -180,36 +182,36 @@ class _RepeatScreenState extends State<RepeatScreen> {
               child: TextButton(
                 onPressed: () => Navigator.pop(context, (null,)),
                 style: TextButton.styleFrom(
-                  foregroundColor: V1Colors.destructive,
-                  textStyle: const TextStyle(fontSize: 15),
+                  foregroundColor: AppColors.of(context).actionDanger,
+                  textStyle: TextStyle(fontSize: 15),
                 ),
-                child: const Text('stop repeating'),
+                child: Text('stop repeating'),
               ),
             ),
           ],
-          const SizedBox(height: 24),
+          SizedBox(height: 24),
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: V1Colors.muted,
+              color: AppColors.of(context).surfaceRaised,
               borderRadius: BorderRadius.circular(6),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
+                Icon(
                   Icons.repeat,
                   size: 18,
-                  color: V1Colors.mutedForeground,
+                  color: AppColors.of(context).textMuted,
                 ),
-                const SizedBox(width: 8),
+                SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'When this task is done, creates the next one: '
                     '${repeatSummary(_value, now)} at $time.',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
-                      color: V1Colors.mutedForeground,
+                      color: AppColors.of(context).textMuted,
                     ),
                   ),
                 ),
@@ -241,7 +243,7 @@ class _RepeatScreenState extends State<RepeatScreen> {
     child: SizedBox(
       height: 52,
       child: DefaultTextStyle.merge(
-        style: const TextStyle(fontSize: 15, color: V1Colors.foreground),
+        style: TextStyle(fontSize: 15, color: AppColors.of(context).textStrong),
         child: Row(
           children: [
             // The whole row is the tap target, so the radio needs no padding.
@@ -250,7 +252,7 @@ class _RepeatScreenState extends State<RepeatScreen> {
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.compact,
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: 8),
             ...children,
           ],
         ),
@@ -275,13 +277,17 @@ class _RepeatScreenState extends State<RepeatScreen> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: selected ? V1Colors.primary : V1Colors.secondary,
+            color: selected
+                ? AppColors.of(context).actionPrimary
+                : AppColors.of(context).surfaceRaised,
           ),
           child: Text(
             'MTWTFSS'[d - 1],
             style: TextStyle(
               fontSize: 15,
-              color: selected ? Colors.white : V1Colors.secondaryForeground,
+              color: selected
+                  ? Colors.white
+                  : AppColors.of(context).textDefault,
             ),
           ),
         ),
@@ -290,8 +296,8 @@ class _RepeatScreenState extends State<RepeatScreen> {
   }
 }
 
-final _fieldBox = BoxDecoration(
-  border: Border.all(color: V1Colors.border),
+BoxDecoration _fieldBox(BuildContext context) => BoxDecoration(
+  border: Border.all(color: AppColors.of(context).borderDefault),
   borderRadius: BorderRadius.circular(6),
 );
 
@@ -315,16 +321,16 @@ class _NumberBox extends StatelessWidget {
         LengthLimitingTextInputFormatter(3),
       ],
       textAlign: TextAlign.center,
-      style: const TextStyle(fontSize: 15),
+      style: TextStyle(fontSize: 15),
       decoration: InputDecoration(
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 10),
+        contentPadding: EdgeInsets.symmetric(vertical: 10),
         enabledBorder: OutlineInputBorder(
-          borderSide: const BorderSide(color: V1Colors.border),
+          borderSide: BorderSide(color: AppColors.of(context).borderDefault),
           borderRadius: BorderRadius.circular(6),
         ),
         focusedBorder: OutlineInputBorder(
-          borderSide: const BorderSide(color: V1Colors.primary),
+          borderSide: BorderSide(color: AppColors.of(context).actionPrimary),
           borderRadius: BorderRadius.circular(6),
         ),
       ),
