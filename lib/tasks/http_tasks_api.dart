@@ -360,26 +360,6 @@ class HttpTasksApi implements TasksApi {
         ),
     ];
   }
-
-  @override
-  Future<({List<ActivityEntry> items, int? next})> activity(
-    ActivityScope scope, {
-    int? before,
-  }) async {
-    final path = switch (scope) {
-      TaskLog(:final task) => '/tasks/${task.id}',
-      TabLog(:final tab) =>
-        '/${tab.kind == TabKind.project ? 'projects' : 'divisions'}/${tab.id}',
-      UserLog(:final user) => '/users/${user.id}',
-    };
-    final json = await _get(
-      '$path/activity${before == null ? '' : '?before=$before'}',
-    );
-    return (
-      items: [for (final e in json['items']) _entry(e)],
-      next: json['next'] as int?,
-    );
-  }
 }
 
 /// The server speaks UTC ISO 8601; the app works in local time.
@@ -444,29 +424,6 @@ Occurrence _occurrence(dynamic j) => Occurrence(
   onTime: j['onTime'] as bool?,
   proofUrl: j['proofUrl'] as String?,
 );
-
-ActivityEntry _entry(dynamic j) {
-  final actor = j['actor'], subject = j['subject'], tab = j['tab'];
-  return ActivityEntry(
-    id: j['id'] as int,
-    action: j['action'] as String,
-    actor: actor['id'] == null ? null : _user(actor),
-    actorName: actor['name'] as String? ?? '',
-    subject: (
-      type: subject['type'] as String,
-      id: subject['id'] as int,
-      label: subject['label'] as String,
-    ),
-    target: j['target'] == null ? null : _user(j['target']),
-    tab: TaskTab(
-      TabKind.values.byName(tab['kind'] as String),
-      tab['id'] as int,
-      tab['name'] as String? ?? '',
-    ),
-    changes: (j['changes'] as Map<String, dynamic>?) ?? const {},
-    createdAt: _time(j['createdAt'])!,
-  );
-}
 
 /// A rule as the server writes it, in a task or in a log row's `changes`.
 /// `until` is a day, not an instant: `YYYY-MM-DD`.
