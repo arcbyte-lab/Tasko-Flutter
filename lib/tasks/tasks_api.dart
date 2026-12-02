@@ -114,6 +114,16 @@ abstract interface class TasksApi {
   /// One team task, for opening it from a log row. 404 once deleted, 403
   /// outside the viewer's tabs.
   Future<Task> task(int id);
+
+  /// Media (A5): every visible project and division folder, with 0 files too.
+  Future<({List<MediaFolder> projects, List<MediaFolder> divisions})>
+  mediaFolders();
+
+  /// The task folders in one folder, newest file first.
+  Future<List<TaskFolder>> taskFolders(MediaFolder folder);
+
+  /// A task's attachments and proofs, newest first.
+  Future<List<MediaFile>> mediaFiles(int taskId);
 }
 
 /// In-memory [TasksApi] seeded with the mockups' sample data, dated relative
@@ -365,6 +375,91 @@ class FakeTasksApi implements TasksApi {
       canViewLog: team && _opensLog(tab),
     );
   }
+
+  @override
+  Future<({List<MediaFolder> projects, List<MediaFolder> divisions})>
+  mediaFolders() async => (
+    projects: [
+      MediaFolder(
+        kind: TabKind.project,
+        id: taskoWeb.id,
+        name: 'Tasko Web',
+        division: 'tech',
+        files: 4,
+        lastUpdated: _today.subtract(const Duration(days: 1)),
+      ),
+      MediaFolder(
+        kind: TabKind.project,
+        id: taskoApp.id,
+        name: 'Tasko App',
+        division: 'tech',
+        files: 0,
+      ),
+    ],
+    divisions: [
+      MediaFolder(kind: TabKind.division, id: tech.id, name: 'tech', files: 0),
+    ],
+  );
+
+  @override
+  Future<List<TaskFolder>> taskFolders(MediaFolder folder) async => [
+    if (folder.files > 0) ...[
+      TaskFolder(
+        taskId: 901,
+        code: 'TW-0051',
+        name: 'Notification types',
+        files: 4,
+        lastUpdated: _today.subtract(const Duration(days: 1)),
+      ),
+      TaskFolder(taskId: 902, code: 'TW-0027', name: 'Product tour', files: 0),
+    ],
+  ];
+
+  @override
+  Future<List<MediaFile>> mediaFiles(int taskId) async => [
+    if (taskId == 901) ...[
+      MediaFile(
+        id: 'attachment-1',
+        name: 'notif-types-mobile.png',
+        type: MediaType.image,
+        size: 145408,
+        mime: 'image/png',
+        width: 1080,
+        height: 720,
+        url: 'https://example.invalid/notif-types-mobile.png',
+        uploadedAt: _today.subtract(const Duration(days: 1)),
+        uploader: _ana,
+      ),
+      MediaFile(
+        id: 'attachment-2',
+        name: 'Spec notification types.pdf',
+        type: MediaType.document,
+        size: 215040,
+        mime: 'application/pdf',
+        url: 'https://example.invalid/spec.pdf',
+        uploadedAt: _today.subtract(const Duration(days: 3)),
+        uploader: _me,
+      ),
+      MediaFile(
+        id: 'attachment-3',
+        name: 'notif-types-web.png',
+        type: MediaType.image,
+        size: 8499,
+        mime: 'image/png',
+        url: 'https://example.invalid/notif-types-web.png',
+        uploadedAt: _today.subtract(const Duration(days: 4)),
+        uploader: _budi,
+      ),
+      MediaFile(
+        id: 'proof-1',
+        name: 'figma.com',
+        type: MediaType.link,
+        url: 'https://figma.com/file/notif',
+        uploadedAt: _today.subtract(const Duration(days: 5)),
+        uploader: _budi,
+      ),
+    ],
+  ];
 
   @override
   Future<Task> task(int id) async {
