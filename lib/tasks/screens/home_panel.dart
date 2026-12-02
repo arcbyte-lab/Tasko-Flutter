@@ -8,8 +8,10 @@ import '../models.dart';
 import '../tasks_api.dart';
 import '../task_rules.dart';
 import '../widgets/create_menu.dart';
+import '../widgets/project_menu.dart';
 import 'create_task_sheet.dart';
 import 'home_view.dart';
+import 'members_screen.dart';
 import 'new_project_sheet.dart';
 import 'task_detail_sheet.dart';
 
@@ -77,6 +79,65 @@ List<CreateAction> createActions(BuildContext context, HomeState state) {
   ];
 }
 
+/// A held project chip's menu (B40), narrowed by role: Edit for the owner
+/// and person in charge (A20), Duplicate for the division's leads and
+/// Cancel for the owner (0029); Open info and Open team for every member.
+/// No Gantt in v2 (0031). Phase 5 (B49-B53) brings the info, duplicate,
+/// edit and cancel sheets.
+Future<void> openProjectMenu(
+  BuildContext context,
+  HomeState state,
+  TaskTab project,
+  Rect chip,
+) {
+  final cubit = context.read<HomeCubit>();
+  void soon(String what) => showToast(context, '$what comes with phase 5');
+  return showProjectMenu(
+    context,
+    chip: chip,
+    label: project.name,
+    actions: [
+      (
+        icon: Icons.info_outline,
+        label: 'Open info',
+        danger: false,
+        onTap: () => soon('Project info'),
+      ),
+      (
+        icon: Icons.group_outlined,
+        label: 'Open team',
+        danger: false,
+        onTap: () async {
+          await openMembers(context, tab: project, meId: state.user!.id);
+          // Joined, left or re-roled: the tabs and roles may differ.
+          await cubit.reloadTabs();
+        },
+      ),
+      if (canDuplicateProject(project, state.tabs))
+        (
+          icon: Icons.copy_outlined,
+          label: 'Duplicate project',
+          danger: false,
+          onTap: () => soon('Duplicate project'),
+        ),
+      if (canEditProject(project))
+        (
+          icon: Icons.edit_outlined,
+          label: 'Edit project',
+          danger: false,
+          onTap: () => soon('Edit project'),
+        ),
+      if (canCancelProject(project))
+        (
+          icon: Icons.cancel_outlined,
+          label: 'Cancel project',
+          danger: true,
+          onTap: () => soon('Cancel project'),
+        ),
+    ],
+  );
+}
+
 /// Connects [HomeView] to [HomeCubit].
 class HomePanel extends StatelessWidget {
   const HomePanel({super.key});
@@ -101,6 +162,8 @@ class HomePanel extends StatelessWidget {
         // ponytail: B42 builds My Workbench.
         onOpenWorkbench: () => showToast(context, 'My Workbench comes next'),
         createActions: createActions(context, state),
+        onHoldProject: (project, chip) =>
+            openProjectMenu(context, state, project, chip),
         onNotifications: () async {
           await openNotifications(context);
           // Someone may have added the viewer to a project (decision 0010).

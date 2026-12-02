@@ -266,6 +266,22 @@ bool canManageMembers(TaskTab tab) =>
 /// admins and supervisors who create projects (arcbyte decision 0012).
 bool canManageRepeats(TaskTab tab) => canCreateProject(tab);
 
+/// The viewer may edit [project]: its owner and person in charge (A20).
+bool canEditProject(TaskTab project) => canManageMembers(project);
+
+/// The viewer may cancel [project]: its owner only (0029).
+bool canCancelProject(TaskTab project) =>
+    project.kind == TabKind.project && project.role == 'owner';
+
+/// The viewer may duplicate [project]: a lead of its division (0029).
+/// [tabs] carry the viewer's division roles.
+bool canDuplicateProject(TaskTab project, List<TaskTab> tabs) => tabs.any(
+  (t) =>
+      t.kind == TabKind.division &&
+      t.id == project.divisionId &&
+      canCreateProject(t),
+);
+
 /// The viewer may open [tab]'s activity log: a division's admins and
 /// supervisors (arcbyte decision 0014).
 bool canViewDivisionLog(TaskTab tab) => canCreateProject(tab);
