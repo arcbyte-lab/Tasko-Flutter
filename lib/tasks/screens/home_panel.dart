@@ -138,7 +138,19 @@ Future<void> openProjectMenu(
   );
 }
 
-/// Connects [HomeView] to [HomeCubit].
+/// Opens Task Detail, then reloads the list.
+Future<void> _openTask(BuildContext context, HomeState state, Task task) async {
+  final cubit = context.read<HomeCubit>();
+  await showTaskDetailSheet(
+    context,
+    api: context.read<TasksApi>(),
+    task: task,
+    today: state.today,
+  );
+  await cubit.reload();
+}
+
+/// Connects [HomeView] (or [WorkbenchView], once opened) to [HomeCubit].
 class HomePanel extends StatelessWidget {
   const HomePanel({super.key});
 
@@ -146,40 +158,41 @@ class HomePanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<HomeCubit>();
     return BlocBuilder<HomeCubit, HomeState>(
-      builder: (context, state) => HomeView(
-        state: state,
-        onSelectTab: cubit.selectTab,
-        onDayTap: cubit.selectDay,
-        onClearDay: cubit.clearDay,
-        onMonthChange: cubit.changeMonth,
-        onWeekChange: cubit.changeWeek,
-        onToday: cubit.goToToday,
-        onOpenMonth: cubit.openMonth,
-        onFoldToWeek: cubit.foldToWeek,
-        onToggleCompleted: cubit.toggleCompleted,
-        onSearch: (q) => q.isEmpty ? cubit.stopSearch() : cubit.search(q),
-        onRetry: cubit.load,
-        // ponytail: B42 builds My Workbench.
-        onOpenWorkbench: () => showToast(context, 'My Workbench comes next'),
-        createActions: createActions(context, state),
-        onHoldProject: (project, chip) =>
-            openProjectMenu(context, state, project, chip),
-        onNotifications: () async {
-          await openNotifications(context);
-          // Someone may have added the viewer to a project (decision 0010).
-          await cubit.reloadTabs();
-          await cubit.reload();
-        },
-        onOpen: (task) async {
-          await showTaskDetailSheet(
-            context,
-            api: context.read<TasksApi>(),
-            task: task,
-            today: state.today,
-          );
-          await cubit.reload();
-        },
-      ),
+      builder: (context, state) => state.workspaceOpen
+          ? WorkbenchView(
+              state: state,
+              onBack: cubit.closeWorkspace,
+              onSelectTab: cubit.selectTab,
+              onToggleCompleted: cubit.toggleCompleted,
+              onSearch: (q) => q.isEmpty ? cubit.stopSearch() : cubit.search(q),
+              createActions: createActions(context, state),
+              onOpen: (task) => _openTask(context, state, task),
+            )
+          : HomeView(
+              state: state,
+              onSelectTab: cubit.selectTab,
+              onDayTap: cubit.selectDay,
+              onClearDay: cubit.clearDay,
+              onMonthChange: cubit.changeMonth,
+              onWeekChange: cubit.changeWeek,
+              onToday: cubit.goToToday,
+              onOpenMonth: cubit.openMonth,
+              onFoldToWeek: cubit.foldToWeek,
+              onToggleCompleted: cubit.toggleCompleted,
+              onSearch: (q) => q.isEmpty ? cubit.stopSearch() : cubit.search(q),
+              onRetry: cubit.load,
+              onOpenWorkbench: cubit.openWorkspace,
+              createActions: createActions(context, state),
+              onHoldProject: (project, chip) =>
+                  openProjectMenu(context, state, project, chip),
+              onNotifications: () async {
+                await openNotifications(context);
+                // Someone may have added the viewer to a project (decision 0010).
+                await cubit.reloadTabs();
+                await cubit.reload();
+              },
+              onOpen: (task) => _openTask(context, state, task),
+            ),
     );
   }
 }
