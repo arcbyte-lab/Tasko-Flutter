@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/screens/discussion_screen.dart';
+import 'package:tasko/shell/app_shell.dart';
 import 'package:tasko/tasks/screens/home_panel.dart';
 import 'package:tasko/tasks/tasks_api.dart';
 
@@ -23,7 +24,7 @@ void main() {
           value: api,
           child: BlocProvider(
             create: (_) => HomeCubit(api, now: () => now)..load(),
-            child: HomePanel(onLogOut: () {}),
+            child: AppShell(onLogOut: () {}),
           ),
         ),
       ),
@@ -37,15 +38,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the rail shows how many chats are unread, and opens the list', (
-    tester,
-  ) async {
+  testWidgets('the nav bar opens the list', (tester) async {
     await home(tester);
-    final badge = find.descendant(
-      of: find.byType(Badge),
-      matching: find.text('1'),
-    ); // one chat, two messages
-    expect(badge, findsOneWidget);
     await tester.tap(find.byTooltip('Discussion'));
     await tester.pumpAndSettle();
     expect(find.byType(DiscussionListView), findsOneWidget);
@@ -55,28 +49,29 @@ void main() {
     expect(find.byKey(const Key('unread-dot')), findsOneWidget);
   });
 
-  testWidgets('a conversation shows the thread, hides the rails and reads it', (
-    tester,
-  ) async {
-    await openList(tester);
-    await tester.tap(find.text('Fix login redirect'));
-    await tester.pumpAndSettle();
-    expect(find.text('Start of conversation'), findsOneWidget);
-    expect(find.text('Today'), findsOneWidget);
-    expect(
-      find.text('Only happens on Safari for me. Chrome is fine.'),
-      findsOneWidget,
-    );
-    expect(find.byTooltip('Discussion'), findsNothing); // no rails here
+  testWidgets(
+    'a conversation shows the thread, hides the nav bar and reads it',
+    (tester) async {
+      await openList(tester);
+      await tester.tap(find.text('Fix login redirect'));
+      await tester.pumpAndSettle();
+      expect(find.text('Start of conversation'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
+      expect(
+        find.text('Only happens on Safari for me. Chrome is fine.'),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Discussion'), findsNothing); // no nav bar here
 
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('unread-dot')), findsNothing);
-    await tester.tap(find.byTooltip('Home'));
-    await tester.pumpAndSettle();
-    expect(find.byType(DiscussionListView), findsNothing);
-    expect(find.byType(Badge), findsNothing); // the badge is gone
-  });
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('unread-dot')), findsNothing);
+      await tester.tap(find.byTooltip('Home'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DiscussionListView), findsNothing);
+      expect(find.byType(HomePanel), findsOneWidget);
+    },
+  );
 
   testWidgets('sending adds your bubble', (tester) async {
     await openList(tester);

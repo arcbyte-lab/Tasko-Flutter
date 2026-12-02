@@ -272,8 +272,7 @@ class Discussion {
   final int unread;
 }
 
-/// The Discussion list and the number of chats with something unread, which
-/// the rails badge shows.
+/// The Discussion list and the number of chats with something unread.
 class DiscussionList {
   const DiscussionList(this.discussions, this.unread);
 

@@ -70,6 +70,9 @@ TextStyle groupLabelStyle({Color color = V1Colors.mutedForeground}) =>
 final ThemeData v1Theme = ThemeData(
   useMaterial3: true,
   fontFamily: fontFamily,
+  // v2 parts drawn inside v1 screens (the nav bar) read these; the app swaps
+  // in the tokens of the appearance just picked (main.dart's builder).
+  extensions: const [AppColors.dark],
   scaffoldBackgroundColor: V1Colors.background,
   colorScheme: const ColorScheme.light(
     primary: V1Colors.primary,

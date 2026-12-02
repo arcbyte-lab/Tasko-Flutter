@@ -4,77 +4,45 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/toast.dart';
 import '../discussion_cubit.dart';
+import '../home_cubit.dart';
 import '../models.dart';
 import '../task_rules.dart';
 import '../tasks_api.dart';
-import '../widgets/rails.dart';
 import 'repeating_screen.dart' show Avatar;
 import 'task_detail_sheet.dart';
 
-/// Pushes the Discussion list (hifi H13), opened from the Discussion rail.
-/// Home pops back to the screen below. Pushed routes sit above the provider,
-/// so [api] is handed down.
-Future<void> openDiscussions(
-  BuildContext context, {
-  required TasksApi api,
-  required DateTime today,
-  required VoidCallback onNewTask,
-  VoidCallback? onNewProject,
-}) async {
-  final me = await api.me();
-  final cubit = DiscussionListCubit(api)..load();
-  if (!context.mounted) return cubit.close();
-  await Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => BlocProvider.value(
-        value: cubit,
-        child: _DiscussionListPage(
-          api: api,
-          me: me,
-          today: today,
-          onNewTask: onNewTask,
-          onNewProject: onNewProject,
-        ),
-      ),
-    ),
-  );
-  await cubit.close();
-}
-
-class _DiscussionListPage extends StatelessWidget {
-  const _DiscussionListPage({
-    required this.api,
-    required this.me,
-    required this.today,
-    required this.onNewTask,
-    this.onNewProject,
-  });
-
-  final TasksApi api;
-  final User me;
-  final DateTime today;
-  final VoidCallback onNewTask;
-  final VoidCallback? onNewProject;
+/// The Discussion tab of the app shell (B32). It loads the list each time
+/// the tab opens.
+class DiscussionTab extends StatelessWidget {
+  const DiscussionTab({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<DiscussionListCubit>();
-    return BlocBuilder<DiscussionListCubit, DiscussionList?>(
-      builder: (context, list) => DiscussionListView(
-        list: list,
-        me: me,
-        now: DateTime.now(),
-        chatsUnread: list?.unread ?? 0,
-        onSearch: cubit.load,
-        onOpen: (d) async {
-          final task = await api.task(d.taskId);
-          if (!context.mounted) return;
-          await openConversation(context, api: api, task: task, today: today);
-          await cubit.load();
-        },
-        onHome: () => Navigator.of(context).pop(),
-        onNewTask: onNewTask,
-        onNewProject: onNewProject,
+    final api = context.read<TasksApi>();
+    final state = context.watch<HomeCubit>().state;
+    final me = state.user;
+    if (me == null) return const Center(child: CircularProgressIndicator());
+    return BlocProvider(
+      create: (_) => DiscussionListCubit(api)..load(),
+      child: BlocBuilder<DiscussionListCubit, DiscussionList?>(
+        builder: (context, list) => DiscussionListView(
+          list: list,
+          me: me,
+          now: DateTime.now(),
+          onSearch: context.read<DiscussionListCubit>().load,
+          onOpen: (d) async {
+            final cubit = context.read<DiscussionListCubit>();
+            final task = await api.task(d.taskId);
+            if (!context.mounted) return;
+            await openConversation(
+              context,
+              api: api,
+              task: task,
+              today: state.today,
+            );
+            await cubit.load();
+          },
+        ),
       ),
     );
   }
@@ -87,28 +55,19 @@ class DiscussionListView extends StatelessWidget {
     required this.list,
     required this.me,
     required this.now,
-    required this.chatsUnread,
     required this.onSearch,
     required this.onOpen,
-    required this.onHome,
-    required this.onNewTask,
-    this.onNewProject,
   });
 
   /// Null while loading.
   final DiscussionList? list;
   final User me;
   final DateTime now;
-  final int chatsUnread;
   final ValueChanged<String> onSearch;
   final ValueChanged<Discussion> onOpen;
-  final VoidCallback onHome;
-  final VoidCallback onNewTask;
-  final VoidCallback? onNewProject;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    extendBody: true,
     body: Column(
       children: [
         const _Header('DISCUSSION'),
@@ -146,7 +105,7 @@ class DiscussionListView extends StatelessWidget {
               ),
             ),
             final l => ListView(
-              padding: const EdgeInsets.only(bottom: 120),
+              padding: const EdgeInsets.only(bottom: 16),
               children: [
                 for (final d in l.discussions)
                   _Row(d, me: me, now: now, onTap: () => onOpen(d)),
@@ -155,13 +114,6 @@ class DiscussionListView extends StatelessWidget {
           },
         ),
       ],
-    ),
-    bottomNavigationBar: Rails(
-      active: RailsItem.discussion,
-      discussionBadge: chatsUnread,
-      onHome: onHome,
-      onNewTask: onNewTask,
-      onNewProject: onNewProject,
     ),
   );
 }
@@ -313,8 +265,7 @@ class _Person extends StatelessWidget {
       : Avatar(user, radius: radius);
 }
 
-/// Pushes one conversation. The rails are hidden here. Opening it marks it
-/// read.
+/// Pushes one conversation, over the nav bar. Opening it marks it read.
 Future<void> openConversation(
   BuildContext context, {
   required TasksApi api,

@@ -1,55 +1,36 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tasko/core/theme/app_theme.dart';
-import 'package:tasko/tasks/home_cubit.dart';
-import 'package:tasko/tasks/screens/home_panel.dart';
+import 'package:tasko/tasks/models.dart';
+import 'package:tasko/tasks/screens/create_task_sheet.dart';
 import 'package:tasko/tasks/tasks_api.dart';
-import 'package:tasko/tasks/widgets/tab_strip.dart';
+
+import '../open_from_button.dart';
 
 void main() {
   final now = DateTime(2026, 10, 7, 10);
 
+  // What the sheet returned on done; null on cancel.
+  Task? created;
+
+  // Opens the create sheet as home did before the rails went (B32); the
+  // create ring brings it back on home in B39. "my tasks" starts in private
+  // and lets the user pick the tab (decision 0017).
   Future<void> openSheet(WidgetTester tester, String tab) async {
-    tester.view.physicalSize = const Size(393 * 3, 852 * 3);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
+    created = null;
     final api = FakeTasksApi(today: now);
-    final cubit = HomeCubit(api, now: () => now)..load();
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: v1Theme,
-        home: RepositoryProvider<TasksApi>.value(
-          value: api,
-          child: BlocProvider.value(
-            value: cubit,
-            child: HomePanel(onLogOut: () {}),
-          ),
-        ),
+    final tabs = await api.myTabs();
+    final mine = tab == 'my tasks';
+    final target = tabs.firstWhere((t) => t.name == (mine ? 'private' : tab));
+    await openFromButton(
+      tester,
+      (context) async => created = await showCreateTaskSheet(
+        context,
+        api: api,
+        tab: target,
+        tabs: mine ? tabs : null,
+        today: now,
       ),
     );
-    await tester.pumpAndSettle();
-    if (tab == 'my tasks' || tab == 'private') {
-      // Not home tabs: they live on My Workspace, which has the actions.
-      cubit.openWorkspace();
-      await tester.pumpAndSettle();
-      if (tab == 'private') {
-        // the tab bar's, not the rows of personal tasks that say private too
-        await tester.tap(
-          find.descendant(
-            of: find.byType(TabStrip),
-            matching: find.text('private'),
-          ),
-        );
-      }
-    } else {
-      await tester.ensureVisible(find.text(tab));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(tab));
-    }
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('New task'));
-    await tester.pumpAndSettle();
   }
 
   testWidgets('a team task: pick priority, date and assignee, then done', (
@@ -92,15 +73,8 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'done'));
     await tester.pumpAndSettle();
     expect(find.text('new task'), findsNothing);
-    expect(find.text('13 open'), findsOneWidget); // was 12
-    await tester.scrollUntilVisible(
-      find.text('Prepare demo'),
-      100,
-      scrollable: find.descendant(
-        of: find.byType(ListView),
-        matching: find.byType(Scrollable),
-      ),
-    );
+    expect(created?.name, 'Prepare demo');
+    expect(created?.priority, Priority.high);
   });
 
   testWidgets('cancel in a picker keeps the old value', (tester) async {
@@ -134,7 +108,6 @@ void main() {
     await tester.tap(find.text('private ▾'));
     await tester.pumpAndSettle();
     expect(find.text('CREATE IN'), findsOneWidget);
-    expect(find.text('my tasks'), findsOneWidget); // only in the tab strip
     await tester.tap(find.text('tasko-web').last);
     await tester.tap(find.widgetWithText(FilledButton, 'done').last);
     await tester.pumpAndSettle();
@@ -147,15 +120,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'done'));
     await tester.pumpAndSettle();
     expect(find.text('new task'), findsNothing);
-    await tester.scrollUntilVisible(
-      find.text('Prepare demo'),
-      100,
-      scrollable: find.descendant(
-        of: find.byType(ListView),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    expect(find.textContaining(' · tasko-web'), findsWidgets);
+    expect(created?.name, 'Prepare demo');
   });
 
   testWidgets('back to private drops the assignee chip', (tester) async {
