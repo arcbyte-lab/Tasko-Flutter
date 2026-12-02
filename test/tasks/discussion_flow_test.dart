@@ -6,7 +6,9 @@ import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/screens/discussion_screen.dart';
 import 'package:tasko/shell/app_shell.dart';
 import 'package:tasko/tasks/screens/home_panel.dart';
+import 'package:tasko/tasks/screens/task_detail_sheet.dart';
 import 'package:tasko/tasks/tasks_api.dart';
+import 'package:tasko/tasks/widgets/comment_row.dart';
 
 void main() {
   final now = DateTime(2026, 10, 7, 10);
@@ -44,7 +46,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(DiscussionListView), findsOneWidget);
     expect(find.text('Fix login redirect'), findsOneWidget);
-    expect(find.text('TW-0041'), findsOneWidget);
+    expect(find.text('1 UNREAD'), findsOneWidget);
+    expect(find.textContaining('TW-0041 · '), findsOneWidget);
     expect(find.textContaining("Budi: Can this ship"), findsOneWidget);
     expect(find.byKey(const Key('unread-dot')), findsOneWidget);
   });
@@ -63,7 +66,7 @@ void main() {
       );
       expect(find.byTooltip('Discussion'), findsNothing); // no nav bar here
 
-      await tester.pageBack();
+      await tester.tap(find.text('DISCUSSION'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('unread-dot')), findsNothing);
       await tester.tap(find.byTooltip('Home'));
@@ -73,7 +76,7 @@ void main() {
     },
   );
 
-  testWidgets('sending adds your bubble', (tester) async {
+  testWidgets('sending adds your comment row', (tester) async {
     await openList(tester);
     await tester.tap(find.text('Fix login redirect'));
     await tester.pumpAndSettle();
@@ -81,11 +84,27 @@ void main() {
     await tester.tap(find.byTooltip('Send'));
     await tester.pumpAndSettle();
     expect(find.text('Shipping it'), findsOneWidget);
-    expect(find.textContaining('You', findRichText: true), findsOneWidget);
+    expect(find.text('You'), findsOneWidget);
+    expect(find.byType(CommentRow), findsNWidgets(3));
     expect(
       api.discussions().then((l) => l.discussions.first.lastBody),
       completion('Shipping it'),
     );
+  });
+
+  testWidgets('the header shows code and project; the name opens the task', (
+    tester,
+  ) async {
+    await openList(tester);
+    await tester.tap(find.text('Fix login redirect'));
+    await tester.pumpAndSettle();
+    expect(find.text('TW-0041'), findsOneWidget);
+    expect(find.text('tasko-web'), findsOneWidget);
+    expect(find.text('Write a comment…'), findsOneWidget);
+
+    await tester.tap(find.text('Fix login redirect'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TaskDetailView), findsOneWidget);
   });
 
   testWidgets('search narrows by task name or code', (tester) async {
