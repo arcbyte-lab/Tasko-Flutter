@@ -4,6 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../home_cubit.dart';
 import '../models.dart';
 import '../task_rules.dart';
+import '../widgets/create_menu.dart';
 import '../widgets/home_calendar.dart';
 import '../widgets/task_row.dart';
 
@@ -27,7 +28,7 @@ class HomeView extends StatelessWidget {
     required this.onToggleCompleted,
     required this.onOpen,
     required this.onNotifications,
-    required this.onCreate,
+    required this.createActions,
     required this.onSearch,
     required this.onOpenWorkbench,
     required this.onRetry,
@@ -45,7 +46,9 @@ class HomeView extends StatelessWidget {
   final VoidCallback onToggleCompleted;
   final ValueChanged<Task> onOpen;
   final VoidCallback onNotifications;
-  final VoidCallback onCreate;
+
+  /// The create menu's items, already narrowed to what the viewer may do.
+  final List<CreateAction> createActions;
 
   /// "" ends the search.
   final ValueChanged<String> onSearch;
@@ -73,7 +76,7 @@ class HomeView extends StatelessWidget {
                   state: state,
                   unread: state.unread > 0,
                   onNotifications: onNotifications,
-                  onCreate: onCreate,
+                  createActions: createActions,
                 ),
                 SearchPill(onChanged: onSearch),
                 if (state.failed)
@@ -155,7 +158,7 @@ class HomeTitle extends StatelessWidget {
     this.unread = false,
     this.leading,
     this.onNotifications,
-    required this.onCreate,
+    required this.createActions,
   });
 
   final String title;
@@ -167,7 +170,7 @@ class HomeTitle extends StatelessWidget {
 
   /// Null hides the bell.
   final VoidCallback? onNotifications;
-  final VoidCallback onCreate;
+  final List<CreateAction> createActions;
 
   @override
   Widget build(BuildContext context) {
@@ -219,24 +222,7 @@ class HomeTitle extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                 ],
-                // The create ring: a raised button inside a hairline ring.
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: ShapeDecoration(
-                    shape: StadiumBorder(
-                      side: BorderSide(color: c.borderDefault),
-                    ),
-                  ),
-                  child: _RoundButton(
-                    tooltip: 'Create',
-                    onTap: onCreate,
-                    child: Icon(
-                      Icons.add_box_outlined,
-                      size: 22,
-                      color: c.iconDefault,
-                    ),
-                  ),
-                ),
+                CreateRing(actions: createActions),
               ],
             ),
           ),
