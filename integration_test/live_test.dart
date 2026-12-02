@@ -74,7 +74,7 @@ void main() {
     Future<void> logIn(String email) async {
       await tester.enterText(find.byType(TextField).at(0), email);
       await tester.enterText(find.byType(TextField).at(1), 'password');
-      await tester.tap(find.text('log in'));
+      await tester.tap(find.text('Log in'));
       await settle();
     }
 
@@ -82,7 +82,7 @@ void main() {
       await tester.tap(find.byTooltip('Account'));
       await settle();
       await tester.tap(find.text('log out'));
-      await waitFor(find.text('log in'));
+      await waitFor(find.text('Log in'));
       await settle();
     }
 
@@ -131,7 +131,7 @@ void main() {
     app.main();
     for (var i = 0; i < 100; i++) {
       await tester.pump(const Duration(milliseconds: 200));
-      if (find.text('log in').evaluate().isNotEmpty ||
+      if (find.text('Log in').evaluate().isNotEmpty ||
           find.byTooltip('Account').evaluate().isNotEmpty) {
         break;
       }
@@ -142,7 +142,7 @@ void main() {
     await step('wrong password shows the server message', () async {
       await tester.enterText(find.byType(TextField).at(0), 'mira@arcbyte.dev');
       await tester.enterText(find.byType(TextField).at(1), 'nope');
-      await tester.tap(find.text('log in'));
+      await tester.tap(find.text('Log in'));
       await waitFor(find.text('Invalid email or password'));
     });
 
