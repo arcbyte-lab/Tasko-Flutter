@@ -7,11 +7,9 @@ import '../home_cubit.dart';
 import '../models.dart';
 import '../task_rules.dart';
 import '../widgets/calendar_panel.dart';
-import '../widgets/rails.dart';
 import '../widgets/stats_strip.dart';
 import '../widgets/tab_pages.dart';
 import '../widgets/tab_strip.dart';
-import '../widgets/workspace_pull.dart';
 import '../widgets/task_row.dart';
 
 /// The home screen, drawn from plain [state]. Wiring lives in HomePanel.
@@ -30,7 +28,6 @@ class HomeView extends StatelessWidget {
     required this.onToggleCompleted,
     required this.onOpen,
     required this.onNotifications,
-    required this.onCreate,
     required this.onStartSearch,
     this.onMembers,
     this.onRepeating,
@@ -41,21 +38,8 @@ class HomeView extends StatelessWidget {
     required this.onViewOptions,
     required this.onToggleCalendar,
     required this.onAccountSettings,
-    this.onNewProject,
     required this.onLogOut,
-    this.workspace = false,
-    this.wrapCalendar,
-    this.onDiscussion,
   });
-
-  /// Draws My Workspace, the dark screen, instead of home (hifi H13).
-  final bool workspace;
-
-  /// Wraps the open month so a pull down on it can reach My Workspace.
-  final Widget Function(Widget calendar)? wrapCalendar;
-
-  /// Opens the Discussion list from the rails.
-  final VoidCallback? onDiscussion;
 
   final HomeState state;
   final ValueChanged<TaskTab> onSelectTab;
@@ -67,7 +51,6 @@ class HomeView extends StatelessWidget {
   final VoidCallback onOpenMonth;
   final VoidCallback onFoldToWeek;
   final VoidCallback onToggleCompleted;
-  final VoidCallback onCreate;
   final ValueChanged<Task> onOpen;
   final VoidCallback onNotifications;
   final VoidCallback onStartSearch;
@@ -89,9 +72,6 @@ class HomeView extends StatelessWidget {
   final VoidCallback onToggleCalendar;
   final VoidCallback onAccountSettings;
 
-  /// Null hides "new project" at the end of the tab strip: the viewer leads
-  /// no division (decisions 0010, 0011).
-  final VoidCallback? onNewProject;
   final VoidCallback onLogOut;
 
   /// One tab's list, from [page] (the state as that tab shows it).
@@ -117,8 +97,7 @@ class HomeView extends StatelessWidget {
 
     return ListView(
       // A ListView otherwise pads itself by the screen's insets: the status bar
-      // on top (a blank gap under the toolbar) and the rails below, which the
-      // trailing SizedBox already leaves room for.
+      // on top (a blank gap under the toolbar) and the nav bar below.
       padding: EdgeInsets.zero,
       // Each tab keeps its own scroll position across swipes.
       key: PageStorageKey(page.activeTab),
@@ -149,64 +128,8 @@ class HomeView extends StatelessWidget {
           ),
           if (page.showCompleted) ...completed.map(row),
         ],
-        // room to scroll past the rails (and My Workspace's grabber strip)
-        SizedBox(height: workspace ? 100 + WorkspacePull.peek : 100),
+        const SizedBox(height: 16),
       ],
-    );
-  }
-
-  Widget _pullable(Widget calendar) => state.showsWeek || state.calendarExpanded
-      ? calendar
-      : wrapCalendar?.call(calendar) ?? calendar;
-
-  /// My Workspace: dark, with "my tasks" and "private" and no calendar or
-  /// rails; home is pulled over it by [WorkspacePull].
-  Widget _buildWorkspace(Widget toolbar) {
-    final tabs = state.workspaceTabs;
-    final active = tabs.contains(state.activeTab)
-        ? state.activeTab!
-        : tabs.first;
-    return PaletteScope(
-      palette: AppPalette.dark,
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: Column(
-          children: [
-            Expanded(
-              child: TabPages(
-                tabs: tabs,
-                active: active,
-                onPageChanged: onSelectTab,
-                pageBuilder: (tab) => _page(state.pageFor(tab)),
-                header: (position) => Column(
-                  children: [
-                    TabStrip(
-                      tabs: tabs,
-                      active: active,
-                      position: position,
-                      onSelect: onSelectTab,
-                      showLabels: false,
-                    ),
-                    toolbar,
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-        // Only the actions, resting on the grabber strip.
-        extendBody: true,
-        bottomNavigationBar: state.searching
-            ? null
-            : Padding(
-                padding: const EdgeInsets.only(bottom: WorkspacePull.peek),
-                child: Rails(
-                  navigations: false,
-                  onNewTask: onCreate,
-                  onNewProject: onNewProject,
-                ),
-              ),
-      ),
     );
   }
 
@@ -227,8 +150,6 @@ class HomeView extends StatelessWidget {
             onRepeating: onRepeating,
             onActivity: onActivity,
           );
-
-    if (workspace) return _buildWorkspace(toolbar);
 
     final tabs = state.homeTabs;
     final active = tabs.contains(state.activeTab)
@@ -257,24 +178,22 @@ class HomeView extends StatelessWidget {
                         ? double.infinity
                         : MediaQuery.sizeOf(context).height * 0.55,
                   ),
-                  child: _pullable(
-                    CalendarPanel(
-                      expanded: state.calendarExpanded,
-                      onToggleExpanded: onToggleCalendar,
-                      month: state.month,
-                      week: state.week,
-                      today: state.today,
-                      dueOn: state.dueOn,
-                      taskDays: state.taskDays,
-                      selectedDay: state.selectedDay,
-                      showsWeek: state.showsWeek,
-                      onDayTap: onDayTap,
-                      onMonthChange: onMonthChange,
-                      onWeekChange: onWeekChange,
-                      onToday: onToday,
-                      fold: fold,
-                      handle: handle,
-                    ),
+                  child: CalendarPanel(
+                    expanded: state.calendarExpanded,
+                    onToggleExpanded: onToggleCalendar,
+                    month: state.month,
+                    week: state.week,
+                    today: state.today,
+                    dueOn: state.dueOn,
+                    taskDays: state.taskDays,
+                    selectedDay: state.selectedDay,
+                    showsWeek: state.showsWeek,
+                    onDayTap: onDayTap,
+                    onMonthChange: onMonthChange,
+                    onWeekChange: onWeekChange,
+                    onToday: onToday,
+                    fold: fold,
+                    handle: handle,
                   ),
                 ),
               ),
@@ -331,29 +250,15 @@ class HomeView extends StatelessWidget {
           ),
         ),
       ),
-      // Hidden while searching, as in the mockup.
-      extendBody: true,
-      bottomNavigationBar: state.searching || state.calendarExpanded
-          ? null
-          : Rails(
-              onNewTask: onCreate,
-              onNewProject: onNewProject,
-              discussionBadge: state.chatsUnread,
-              onDiscussion: onDiscussion,
-            ),
     );
   }
 }
 
-/// The top bar and the workload strip, drawn once above both screens: they
-/// belong to My Workspace and stay put while home's white section slides
-/// away, and only the title changes. [t] is the pull: 0 is home, 1 is My
-/// Workspace (hifi H13).
+/// The top bar and the workload strip, above home's calendar and list.
 class HomeHeader extends StatelessWidget {
   const HomeHeader({
     super.key,
     required this.state,
-    required this.t,
     required this.onNotifications,
     this.onMyActivity,
     required this.onAccountSettings,
@@ -361,7 +266,6 @@ class HomeHeader extends StatelessWidget {
   });
 
   final HomeState state;
-  final double t;
   final VoidCallback onNotifications;
   final VoidCallback? onMyActivity;
   final VoidCallback onAccountSettings;
@@ -378,15 +282,7 @@ class HomeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     // Nothing to show until the user has loaded; the body shows the spinner.
     if (state.loading) return const SizedBox.shrink();
-    Widget label(String text, double opacity) => Opacity(
-      opacity: opacity,
-      child: Text(text, style: _style),
-    );
-    final title = t <= 0
-        ? label('HOME', 1)
-        : t >= 1
-        ? label('MY WORKSPACE', 1)
-        : Stack(children: [label('HOME', 1 - t), label('MY WORKSPACE', t)]);
+    const title = Text('HOME', style: _style);
     return Column(
       children: [
         _TopBar(
@@ -398,8 +294,8 @@ class HomeHeader extends StatelessWidget {
           onAccountSettings: onAccountSettings,
           onLogOut: onLogOut,
         ),
-        // The full-screen calendar hides it, until a pull starts.
-        if (!state.calendarExpanded || t > 0) StatsStrip(state.workload),
+        // The full-screen calendar hides it.
+        if (!state.calendarExpanded) StatsStrip(state.workload),
       ],
     );
   }

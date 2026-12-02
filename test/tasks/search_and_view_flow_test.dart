@@ -33,9 +33,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('search narrows the list and hides headers and the FAB', (
-    tester,
-  ) async {
+  testWidgets('search narrows the list and hides headers', (tester) async {
     await pump(tester);
     await tester.tap(find.byTooltip('Search'));
     await tester.pumpAndSettle();
@@ -45,20 +43,10 @@ void main() {
     expect(find.text('Deploy staging'), findsOneWidget);
     expect(find.text('Fix login redirect'), findsNothing);
     expect(find.text('TOMORROW'), findsNothing);
-    expect(find.byTooltip('New task'), findsNothing);
 
     await tester.tap(find.byTooltip('Close search'));
     await tester.pumpAndSettle();
     expect(find.text('Fix login redirect'), findsOneWidget);
-    expect(find.byTooltip('New task'), findsOneWidget);
-  });
-
-  testWidgets('the Media rail only shows a message', (tester) async {
-    await pump(tester);
-    await tester.tap(find.byTooltip('Media'));
-    await tester.pump();
-    expect(find.text('Media is not available yet'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('group by priority, filter by status, then reset', (

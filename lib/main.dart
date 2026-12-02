@@ -6,12 +6,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' show ClientException;
 
 import 'auth/login_screen.dart';
+import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/appearance_cubit.dart';
 import 'core/toast.dart';
 import 'tasks/home_cubit.dart';
 import 'tasks/http_tasks_api.dart';
-import 'tasks/screens/home_panel.dart';
+import 'shell/app_shell.dart';
 import 'tasks/tasks_api.dart';
 
 final _navigator = GlobalKey<NavigatorState>();
@@ -102,10 +103,14 @@ class _TaskoAppState extends State<TaskoApp> {
       theme: lightTheme,
       darkTheme: darkTheme,
       themeMode: context.watch<AppearanceCubit>().state,
-      // Every screen is still v1 and draws with V1Colors, so it keeps the v1
-      // light theme. ponytail: one wrapper for all of v1; when the first v2
-      // screen lands (B32/B33), move this to the v1 screens that are left.
-      builder: (context, child) => Theme(data: v1Theme, child: child!),
+      // Most screens are still v1 and draw with V1Colors, so they keep the v1
+      // light theme. The v2 tokens ride along, in the mode just picked, for
+      // the v2 parts (the nav bar). ponytail: one wrapper for all of v1; push
+      // it down onto the v1 screens that are left once most are restyled.
+      builder: (context, child) => Theme(
+        data: v1Theme.copyWith(extensions: [AppColors.of(context)]),
+        child: child!,
+      ),
       navigatorKey: _navigator,
       home: _ready == null
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
@@ -116,7 +121,7 @@ class _TaskoAppState extends State<TaskoApp> {
               value: api,
               child: BlocProvider(
                 create: (_) => HomeCubit(api)..load(),
-                child: HomePanel(onLogOut: _logOut),
+                child: AppShell(onLogOut: _logOut),
               ),
             ),
     );

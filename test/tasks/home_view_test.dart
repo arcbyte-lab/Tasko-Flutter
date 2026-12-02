@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tasko/core/theme/app_palette.dart';
 import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/screens/home_panel.dart';
@@ -102,62 +101,14 @@ void main() {
     expect(find.text('Fix login redirect'), findsOneWidget);
   });
 
-  testWidgets('my tasks: rows name their tab; no tab-only buttons', (
-    tester,
-  ) async {
-    await pump(tester, tab: 'my tasks');
-    // after the code: TW-0042 · tasko-web; a personal task has
-    // no code, so its row says just private
-    expect(find.textContaining(' · tasko-web'), findsWidgets);
-    expect(find.text('private'), findsWidgets);
-    for (final tip in ['Members', 'Repeating', 'Activity']) {
-      expect(find.byTooltip(tip), findsNothing);
-    }
-  });
-
-  testWidgets('home has no my tasks tab; a pull down on the calendar opens '
-      'My Workspace, dark, with only the actions rail', (tester) async {
+  testWidgets('home has no my tasks tab, and no pull down to My Workspace '
+      '(B32)', (tester) async {
     await pump(tester);
     expect(find.text('my tasks'), findsNothing);
-    expect(find.byTooltip('Media'), findsOneWidget);
-    expect(find.byTooltip('New task'), findsOneWidget);
-
     await tester.drag(find.byType(CalendarPanel), const Offset(0, 500));
     await tester.pumpAndSettle();
-    expect(cubit.state.workspaceOpen, isTrue);
-    expect(find.text('MY WORKSPACE'), findsOneWidget);
-    expect(find.text('my tasks'), findsOneWidget);
-    // only here, not on home (rows of personal tasks say private too)
-    expect(
-      find.descendant(
-        of: find.byType(TabStrip),
-        matching: find.text('private'),
-      ),
-      findsOneWidget,
-    );
-    expect(find.byTooltip('New task'), findsOneWidget);
-    expect(find.byTooltip('Media'), findsNothing); // navigations stay home
-    expect(find.text('HOME'), findsNothing);
-    expect(find.text('Pay internet bill'), findsOneWidget); // mine, any tab
-    // the actions rail is dark too: #9CA3AF labels, not the light #6B7280
-    final label = tester.widget<Text>(find.text('NEW TASK'));
-    expect(label.style?.color, AppPalette.dark.muted);
-
-    // the grabber strip brings home back, on the tab it left
-    await tester.tap(find.bySemanticsLabel('swipe up to back to home'));
-    await tester.pumpAndSettle();
     expect(cubit.state.workspaceOpen, isFalse);
-    expect(find.byTooltip('New task'), findsOneWidget);
     expect(find.text('MY WORKSPACE'), findsNothing);
-    expect(cubit.state.activeTab?.name, 'tasko-web');
-  });
-
-  testWidgets('a short pull on the calendar springs back', (tester) async {
-    await pump(tester);
-    await tester.drag(find.byType(CalendarPanel), const Offset(0, 60));
-    await tester.pumpAndSettle();
-    expect(cubit.state.workspaceOpen, isFalse);
-    expect(find.byTooltip('New task'), findsOneWidget);
   });
 
   testWidgets('an empty tab shows the empty state', (tester) async {

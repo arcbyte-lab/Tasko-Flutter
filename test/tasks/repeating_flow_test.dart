@@ -5,7 +5,10 @@ import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/screens/home_panel.dart';
+import 'package:tasko/tasks/screens/create_task_sheet.dart';
 import 'package:tasko/tasks/tasks_api.dart';
+
+import '../open_from_button.dart';
 import 'package:tasko/tasks/widgets/tab_strip.dart';
 
 /// The repeating view (arcbyte decision 0012). Mira is tech's supervisor
@@ -238,10 +241,14 @@ void main() {
   testWidgets('a lead gets a repeat chip, which needs a due date', (
     tester,
   ) async {
-    await home(tester);
-    await tab(tester, 'tech');
-    await tester.tap(find.byTooltip('New task'));
-    await tester.pumpAndSettle();
+    final api = FakeTasksApi(today: now);
+    // with the viewer's role on it, as home has it
+    final tech = (await api.myTabs()).firstWhere((t) => t.name == 'tech');
+    await openFromButton(
+      tester,
+      (context) =>
+          showCreateTaskSheet(context, api: api, tab: tech, today: now),
+    );
     await tester.enterText(find.byType(TextField).first, 'Backup check');
     await tester.tap(find.text('repeat'));
     await tester.pumpAndSettle();

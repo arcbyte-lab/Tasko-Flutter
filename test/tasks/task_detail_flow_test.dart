@@ -5,8 +5,11 @@ import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/screens/home_panel.dart';
+import 'package:tasko/tasks/screens/task_detail_sheet.dart';
 import 'package:tasko/tasks/tasks_api.dart';
 import 'package:tasko/tasks/widgets/tab_strip.dart';
+
+import '../open_from_button.dart';
 
 void main() {
   final now = DateTime(2026, 10, 7, 10);
@@ -62,7 +65,7 @@ void main() {
         matching: find.byType(Scrollable),
       ),
     );
-    // Bring the row up, clear of the rails dock.
+    // Bring the row up, clear of the nav bar.
     await Scrollable.ensureVisible(
       tester.element(find.text(task)),
       alignment: 0.3,
@@ -196,7 +199,16 @@ void main() {
   testWidgets('a personal task: no team rows; start, then done', (
     tester,
   ) async {
-    await open(tester, 'private', 'Buy domain');
+    // Private lives on My Workbench, which comes back in B42.
+    api = FakeTasksApi(today: now);
+    final task = (await api.tasksFor(
+      TaskTab.private,
+    )).firstWhere((t) => t.name == 'Buy domain');
+    await openFromButton(
+      tester,
+      (context) =>
+          showTaskDetailSheet(context, api: api, task: task, today: now),
+    );
     expect(find.text('assignee'), findsNothing);
     expect(find.text('proof'), findsNothing);
     expect(find.text('Discussion'), findsNothing);
