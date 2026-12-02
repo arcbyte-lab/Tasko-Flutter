@@ -401,13 +401,17 @@ class FakeTasksApi implements TasksApi {
     ],
   );
 
+  /// The task whose folder holds the fixture files.
+  Task get _mediaTask =>
+      _tasks[taskoWeb]!.firstWhere((t) => t.name == 'Fix login redirect');
+
   @override
   Future<List<TaskFolder>> taskFolders(MediaFolder folder) async => [
     if (folder.files > 0) ...[
       TaskFolder(
-        taskId: 901,
-        code: 'TW-0051',
-        name: 'Notification types',
+        taskId: _mediaTask.id,
+        code: _mediaTask.code,
+        name: _mediaTask.name,
         files: 4,
         lastUpdated: _today.subtract(const Duration(days: 1)),
       ),
@@ -417,7 +421,7 @@ class FakeTasksApi implements TasksApi {
 
   @override
   Future<List<MediaFile>> mediaFiles(int taskId) async => [
-    if (taskId == 901) ...[
+    if (taskId == _mediaTask.id) ...[
       MediaFile(
         id: 'attachment-1',
         name: 'notif-types-mobile.png',

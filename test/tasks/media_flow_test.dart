@@ -101,8 +101,8 @@ void main() {
     await tester.tap(find.text('Tasko Web'));
     await tester.pumpAndSettle();
     expect(find.text('2 TASK FOLDERS'), findsOneWidget);
-    expect(find.text('TW-0051 · 4 files'), findsOneWidget);
-    await tester.tap(find.text('Notification types'));
+    expect(find.text('TW-0041 · 4 files'), findsOneWidget);
+    await tester.tap(find.text('Fix login redirect'));
     await tester.pumpAndSettle();
 
     expect(find.text('TASKO WEB'), findsOneWidget);
@@ -127,7 +127,10 @@ void main() {
   });
 
   test('the viewer gets the images in grid order', () async {
-    final files = await FakeTasksApi(today: now).mediaFiles(901);
+    final api = FakeTasksApi(today: now);
+    final folder = (await api.mediaFolders()).projects.first;
+    final task = (await api.taskFolders(folder)).first;
+    final files = await api.mediaFiles(task.taskId);
     expect(
       [for (final f in imagesIn(files)) f.id],
       ['attachment-1', 'attachment-3'],
