@@ -4,10 +4,13 @@ import '../core/theme/app_colors.dart';
 import 'appearance_page.dart';
 
 /// The Account tab. Phase 7 (B64) builds the account page; until then it is
-/// a plain entry row to Appearance (B34). The open page is UI state; the nav
+/// a plain entry row to Appearance (B34) and a Log out row, the one way out
+/// since home lost its account menu (B41). The open page is UI state; the nav
 /// bar stays below both, as drawn.
 class AccountTab extends StatefulWidget {
-  const AccountTab({super.key});
+  const AccountTab({super.key, required this.onLogOut});
+
+  final VoidCallback onLogOut;
 
   @override
   State<AccountTab> createState() => _AccountTabState();
@@ -50,6 +53,23 @@ class _AccountTabState extends State<AccountTab> {
                 ),
                 trailing: Icon(Icons.chevron_right, color: c.iconDefault),
                 onTap: () => setState(() => _appearance = true),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Material(
+              color: c.surfaceRaised,
+              borderRadius: BorderRadius.circular(12),
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                title: Text(
+                  'Log out',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                    color: c.actionDanger,
+                  ),
+                ),
+                onTap: widget.onLogOut,
               ),
             ),
           ],

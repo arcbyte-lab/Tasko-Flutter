@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tasko/core/theme/app_palette.dart';
+import 'package:tasko/core/theme/app_colors.dart';
+import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/widgets/task_row.dart';
 
@@ -26,17 +27,19 @@ void main() {
   Future<void> pump(
     WidgetTester tester,
     TaskRow row, {
-    AppPalette palette = AppPalette.light,
-  }) => tester.pumpWidget(
-    MaterialApp(
-      home: Scaffold(
-        body: Align(
-          alignment: Alignment.topCenter,
-          child: PaletteScope(palette: palette, child: row),
+    ThemeData? theme,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme ?? lightTheme,
+        home: Scaffold(
+          body: Align(alignment: Alignment.topCenter, child: row),
         ),
       ),
-    ),
-  );
+    );
+    // A theme change animates; read the colours once it lands.
+    await tester.pumpAndSettle();
+  }
 
   Color? fillOf(WidgetTester tester, Finder f) =>
       (tester.widget<Container>(f).decoration as BoxDecoration).color;
@@ -66,7 +69,7 @@ void main() {
   });
 
   testWidgets(
-    'the avatar: blue for the viewer, light for others, grey for nobody',
+    'the avatar: blue for the viewer, slate for others, a disc for nobody',
     (tester) async {
       Finder avatar() => find.descendant(
         of: find.byType(TaskAvatar),
@@ -82,13 +85,13 @@ void main() {
           mine: true,
         ),
       );
-      expect(fillOf(tester, avatar()), const Color(0xFF2563EB));
+      expect(fillOf(tester, avatar()), AppColors.light.actionPrimary);
       await pump(
         tester,
         TaskRow(task: task(), now: now, onTap: () {}, assignee: ana),
       );
       expect(find.text('A'), findsOneWidget);
-      expect(fillOf(tester, avatar()), const Color(0xFFE0F2FE));
+      expect(fillOf(tester, avatar()), AppColors.light.tintSlateBg);
       await pump(tester, TaskRow(task: task(), now: now, onTap: () {}));
       expect(find.byIcon(Icons.person_outline), findsOneWidget);
     },
@@ -179,7 +182,7 @@ void main() {
         now: now,
         onTap: () {},
       ),
-      palette: AppPalette.dark,
+      theme: darkTheme,
     );
     expect(fillOf(tester, badge('Medium')), const Color(0x26F59E0B));
     expect(fillOf(tester, badge('Under Review')), const Color(0x26F97316));
@@ -196,7 +199,7 @@ void main() {
     );
     expect(find.text('Done'), findsOneWidget);
     final title = tester.widget<Text>(find.text('Fix login redirect'));
-    expect(title.style?.color, AppPalette.light.muted);
+    expect(title.style?.color, AppColors.light.textMuted);
     expect(title.style?.decoration, isNull);
   });
 }

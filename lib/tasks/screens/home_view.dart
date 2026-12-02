@@ -1,18 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
-import '../../core/theme/app_palette.dart';
-import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_colors.dart';
 import '../home_cubit.dart';
 import '../models.dart';
 import '../task_rules.dart';
-import '../widgets/calendar_panel.dart';
-import '../widgets/stats_strip.dart';
-import '../widgets/tab_pages.dart';
-import '../widgets/tab_strip.dart';
+import '../widgets/home_calendar.dart';
 import '../widgets/task_row.dart';
 
-/// The home screen, drawn from plain [state]. Wiring lives in HomePanel.
+/// Home v2 (B38, B41), frames `home ! empty`, `home ! default` and
+/// `home ! scrolled-down`, drawn from plain [state]. Wiring lives in
+/// HomePanel. The header, chips and calendar stay put; the list scrolls
+/// under them, and scrolling it folds the calendar to a week. The MY
+/// WORKBENCH card floats over the list.
 class HomeView extends StatelessWidget {
   const HomeView({
     super.key,
@@ -28,17 +27,10 @@ class HomeView extends StatelessWidget {
     required this.onToggleCompleted,
     required this.onOpen,
     required this.onNotifications,
-    required this.onStartSearch,
-    this.onMembers,
-    this.onRepeating,
-    this.onActivity,
-    this.onMyActivity,
+    required this.onCreate,
     required this.onSearch,
-    required this.onStopSearch,
-    required this.onViewOptions,
-    required this.onToggleCalendar,
-    required this.onAccountSettings,
-    required this.onLogOut,
+    required this.onOpenWorkbench,
+    required this.onRetry,
   });
 
   final HomeState state;
@@ -53,29 +45,415 @@ class HomeView extends StatelessWidget {
   final VoidCallback onToggleCompleted;
   final ValueChanged<Task> onOpen;
   final VoidCallback onNotifications;
-  final VoidCallback onStartSearch;
+  final VoidCallback onCreate;
 
-  /// Null hides the members icon: only project tabs have one.
-  final VoidCallback? onMembers;
-
-  /// Null hides the repeat icon: only division leads have one (0012).
-  final VoidCallback? onRepeating;
-
-  /// Null hides the activity icon: only the tab's leads open its log (0014).
-  final VoidCallback? onActivity;
-
-  /// The viewer's own log, from the account menu. Null hides it.
-  final VoidCallback? onMyActivity;
+  /// "" ends the search.
   final ValueChanged<String> onSearch;
-  final VoidCallback onStopSearch;
-  final VoidCallback onViewOptions;
-  final VoidCallback onToggleCalendar;
-  final VoidCallback onAccountSettings;
+  final VoidCallback onOpenWorkbench;
+  final VoidCallback onRetry;
 
-  final VoidCallback onLogOut;
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final tabs = state.homeTabs;
+    final active = tabs.contains(state.activeTab)
+        ? state.activeTab!
+        : tabs.first;
+    return Material(
+      color: c.surfaceBase,
+      child: SafeArea(
+        bottom: false,
+        child: Stack(
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                HomeTitle(
+                  title: 'HOME',
+                  state: state,
+                  unread: state.unread > 0,
+                  onNotifications: onNotifications,
+                  onCreate: onCreate,
+                ),
+                SearchPill(onChanged: onSearch),
+                if (state.failed)
+                  _RetryBanner(onRetry: onRetry)
+                else if (state.loading)
+                  const Expanded(child: _Skeleton())
+                else ...[
+                  TabChips(tabs: tabs, active: active, onSelect: onSelectTab),
+                  HomeCalendar(
+                    month: state.month,
+                    week: state.week,
+                    today: state.today,
+                    taskDays: state.taskDays,
+                    selectedDay: state.selectedDay,
+                    showsWeek: state.showsWeek,
+                    onDayTap: onDayTap,
+                    onMonthChange: onMonthChange,
+                    onWeekChange: onWeekChange,
+                    onToday: onToday,
+                  ),
+                  Expanded(
+                    child: NotificationListener<ScrollNotification>(
+                      onNotification: (n) {
+                        if (n.metrics.axis != Axis.vertical) return false;
+                        // Scrolling the list up folds the month to a week;
+                        // pulling down at the top opens it again.
+                        if (n is ScrollUpdateNotification &&
+                            n.dragDetails != null &&
+                            (n.scrollDelta ?? 0) > 0 &&
+                            !state.showsWeek) {
+                          onFoldToWeek();
+                        }
+                        if (n is OverscrollNotification &&
+                            n.dragDetails != null &&
+                            n.overscroll < 0 &&
+                            state.showsWeek) {
+                          onOpenMonth();
+                        }
+                        return false;
+                      },
+                      child: TaskList(
+                        page: state,
+                        onClearDay: onClearDay,
+                        onToggleCompleted: onToggleCompleted,
+                        onOpen: onOpen,
+                        // Room for the floating card.
+                        bottomInset: 120,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            if (!state.loading && !state.failed)
+              Positioned(
+                left: 15,
+                right: 15,
+                bottom: 12,
+                child: WorkbenchCard(
+                  workload: state.workload,
+                  onTap: onOpenWorkbench,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
-  /// One tab's list, from [page] (the state as that tab shows it).
-  Widget _page(HomeState page) {
+/// The top bar's bell and create buttons, the page title, and the viewer's
+/// name with their role pill ("Supervisor @tech"). Shared with My Workbench,
+/// which puts a back pill on the left and has no bell.
+class HomeTitle extends StatelessWidget {
+  const HomeTitle({
+    super.key,
+    required this.title,
+    required this.state,
+    this.unread = false,
+    this.leading,
+    this.onNotifications,
+    required this.onCreate,
+  });
+
+  final String title;
+  final HomeState state;
+  final bool unread;
+
+  /// Left of the top bar: My Workbench's back pill.
+  final Widget? leading;
+
+  /// Null hides the bell.
+  final VoidCallback? onNotifications;
+  final VoidCallback onCreate;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final user = state.user;
+    final division = state.tabs
+        .where((t) => t.kind == TabKind.division && t.role != null)
+        .firstOrNull;
+    final bell = onNotifications;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(15, 8, 15, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 44,
+            child: Row(
+              children: [
+                ?leading,
+                const Spacer(),
+                if (bell != null) ...[
+                  _RoundButton(
+                    tooltip: unread ? 'Notifications, unread' : 'Notifications',
+                    onTap: bell,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Icon(
+                          Icons.notifications_none,
+                          size: 22,
+                          color: c.iconDefault,
+                        ),
+                        if (unread)
+                          Positioned(
+                            right: 1,
+                            top: 1,
+                            child: Container(
+                              key: const Key('bell-dot'),
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: c.actionDanger,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                // The create ring: a raised button inside a hairline ring.
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: ShapeDecoration(
+                    shape: StadiumBorder(
+                      side: BorderSide(color: c.borderDefault),
+                    ),
+                  ),
+                  child: _RoundButton(
+                    tooltip: 'Create',
+                    onTap: onCreate,
+                    child: Icon(
+                      Icons.add_box_outlined,
+                      size: 22,
+                      color: c.iconDefault,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.w500,
+              letterSpacing: -1,
+              color: c.textStrong,
+            ),
+          ),
+          if (user != null)
+            Row(
+              children: [
+                Text(
+                  user.name,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: -0.5,
+                    color: c.textStrong,
+                  ),
+                ),
+                if (division != null) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1,
+                    ),
+                    decoration: ShapeDecoration(
+                      shape: StadiumBorder(
+                        side: BorderSide(color: c.borderDefault),
+                      ),
+                    ),
+                    child: Text(
+                      '${_capital(division.role!)} @${division.name}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: c.textStrong,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  static String _capital(String s) =>
+      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+}
+
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({
+    required this.tooltip,
+    required this.onTap,
+    required this.child,
+  });
+
+  final String tooltip;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: AppColors.of(context).surfaceRaised,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(width: 36, height: 28, child: Center(child: child)),
+      ),
+    ),
+  );
+}
+
+/// The `filter-strip ! search-bar`: typing filters the list by task name.
+class SearchPill extends StatelessWidget {
+  const SearchPill({super.key, required this.onChanged});
+
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(15, 4, 15, 8),
+      child: SizedBox(
+        height: 32,
+        child: TextField(
+          onChanged: onChanged,
+          style: TextStyle(fontSize: 14, color: c.textStrong),
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: c.surfaceRaised,
+            contentPadding: EdgeInsets.zero,
+            hintText: 'Search tasks',
+            hintStyle: TextStyle(color: c.textSubtle),
+            prefixIcon: Icon(Icons.search, color: c.iconDefault),
+            prefixIconConstraints: const BoxConstraints(minWidth: 32),
+            border: const OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(100)),
+              borderSide: BorderSide.none,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The filter strip's chips: the selected one is blue. [onLongPress] is
+/// for a project's actions menu (B40).
+class TabChips extends StatelessWidget {
+  const TabChips({
+    super.key,
+    required this.tabs,
+    required this.active,
+    required this.onSelect,
+    this.onLongPress,
+  });
+
+  final List<TaskTab> tabs;
+  final TaskTab active;
+  final ValueChanged<TaskTab> onSelect;
+  final ValueChanged<TaskTab>? onLongPress;
+
+  static String label(TaskTab t) => switch (t.kind) {
+    TabKind.allTasks => 'All Tasks',
+    TabKind.myTasks => 'My Tasks',
+    TabKind.private => 'Private',
+    _ => t.name,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final hold = onLongPress;
+    // A handful of chips: built at once, so none is missing off screen.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(15, 4, 15, 8),
+      child: Row(
+        children: [
+          for (final t in tabs)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Semantics(
+                button: true,
+                selected: t == active,
+                child: GestureDetector(
+                  onTap: () => onSelect(t),
+                  onLongPress: hold == null || t.kind != TabKind.project
+                      ? null
+                      : () => hold(t),
+                  child: Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: ShapeDecoration(
+                      shape: StadiumBorder(
+                        side: BorderSide(color: c.borderDefault),
+                      ),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: ShapeDecoration(
+                        color: t == active ? c.actionPrimary : c.surfaceRaised,
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Text(
+                        label(t),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: t == active ? c.textOnColor : c.textStrong,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The grouped list of [page]'s tab: OVERDUE / TODAY / TOMORROW / LATER,
+/// then "Completed (n)" folded. A selected day shows its chip first.
+class TaskList extends StatelessWidget {
+  const TaskList({
+    super.key,
+    required this.page,
+    required this.onClearDay,
+    required this.onToggleCompleted,
+    required this.onOpen,
+    this.bottomInset = 16,
+  });
+
+  final HomeState page;
+  final VoidCallback onClearDay;
+  final VoidCallback onToggleCompleted;
+  final ValueChanged<Task> onOpen;
+  final double bottomInset;
+
+  @override
+  Widget build(BuildContext context) {
     final listed = page.listed;
     final completed = page.completed;
     final day = page.selectedDay;
@@ -88,7 +466,6 @@ class HomeView extends StatelessWidget {
         task: t,
         assignee: assignee,
         mine: assignee != null && assignee.id == page.user?.id,
-        // After the code, on every list: tech, tasko-web, ops-site, private.
         tabName: page.tabOf(t)?.name,
         now: page.today,
         onTap: () => onOpen(t),
@@ -96,15 +473,13 @@ class HomeView extends StatelessWidget {
     }
 
     return ListView(
-      // A ListView otherwise pads itself by the screen's insets: the status bar
-      // on top (a blank gap under the toolbar) and the nav bar below.
-      padding: EdgeInsets.zero,
-      // Each tab keeps its own scroll position across swipes.
+      // A ListView otherwise pads itself by the screen's insets.
+      padding: EdgeInsets.only(bottom: bottomInset),
       key: PageStorageKey(page.activeTab),
       children: [
         if (day != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(15, 4, 15, 4),
             child: Align(
               alignment: Alignment.centerLeft,
               child: _DayChip(
@@ -128,520 +503,114 @@ class HomeView extends StatelessWidget {
           ),
           if (page.showCompleted) ...completed.map(row),
         ],
-        const SizedBox(height: 16),
       ],
     );
   }
+}
+
+/// The floating `my-workbench ! stats` card: four counts over every tab
+/// (decision 0018). Tapping it opens My Workbench.
+class WorkbenchCard extends StatelessWidget {
+  const WorkbenchCard({super.key, required this.workload, required this.onTap});
+
+  final Workload workload;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    if (state.loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
-    // Pinned above the pages, so it stays put while they slide or scroll.
-    final Widget toolbar = state.searching
-        ? _SearchField(onChanged: onSearch, onClose: onStopSearch)
-        : _Toolbar(
-            count: state.listed.length,
-            customised: !state.view.isDefault,
-            onSearch: onStartSearch,
-            onViewOptions: onViewOptions,
-            onMembers: onMembers,
-            onRepeating: onRepeating,
-            onActivity: onActivity,
-          );
-
-    final tabs = state.homeTabs;
-    final active = tabs.contains(state.activeTab)
-        ? state.activeTab!
-        : tabs.first;
-    return Scaffold(
-      body: SafeArea(
-        top: false,
-        bottom: false,
-        // A vertical drag on the tab bar or the calendar's handle folds the
-        // calendar between month and week strip (arcbyte decision 0016).
-        child: CalendarFold(
-          showsWeek: state.showsWeek,
-          onOpen: onOpenMonth,
-          onFold: onFoldToWeek,
-          builder: (context, fold, handle) => Column(
-            children: [
-              Flexible(
-                flex: state.calendarExpanded ? 1 : 0,
-                fit: state.calendarExpanded ? FlexFit.tight : FlexFit.loose,
-                child: ConstrainedBox(
-                  // A short (landscape) screen keeps room for the list; the
-                  // month scrolls inside the panel.
-                  constraints: BoxConstraints(
-                    maxHeight: state.calendarExpanded
-                        ? double.infinity
-                        : MediaQuery.sizeOf(context).height * 0.55,
-                  ),
-                  child: CalendarPanel(
-                    expanded: state.calendarExpanded,
-                    onToggleExpanded: onToggleCalendar,
-                    month: state.month,
-                    week: state.week,
-                    today: state.today,
-                    dueOn: state.dueOn,
-                    taskDays: state.taskDays,
-                    selectedDay: state.selectedDay,
-                    showsWeek: state.showsWeek,
-                    onDayTap: onDayTap,
-                    onMonthChange: onMonthChange,
-                    onWeekChange: onWeekChange,
-                    onToday: onToday,
-                    fold: fold,
-                    handle: handle,
+    final c = AppColors.of(context);
+    return Semantics(
+      button: true,
+      label: 'My Workbench',
+      child: Material(
+        color: c.surfacePure,
+        // Lifts the card off the list; in light it is white on white.
+        elevation: 6,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'MY WORKBENCH',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0.5,
+                    color: c.textMuted,
                   ),
                 ),
-              ),
-              // The full-screen calendar hides the tabs and the list.
-              if (!state.calendarExpanded) ...[
-                // The white section rounds its top corners over the calendar's
-                // grey (hifi H12, radius 16).
-                Expanded(
-                  child: ColoredBox(
-                    color: V1Colors.muted,
-                    child: ClipRRect(
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(16),
-                      ),
-                      child: ColoredBox(
-                        color: V1Colors.background,
-                        // Scrolling a list up folds the month to a week.
-                        child: NotificationListener<ScrollUpdateNotification>(
-                          onNotification: (n) {
-                            if (!state.showsWeek &&
-                                n.metrics.axis == Axis.vertical &&
-                                n.dragDetails != null &&
-                                (n.scrollDelta ?? 0) > 0) {
-                              onFoldToWeek();
-                            }
-                            return false;
-                          },
-                          child: TabPages(
-                            tabs: tabs,
-                            active: active,
-                            onPageChanged: onSelectTab,
-                            pageBuilder: (tab) => _page(state.pageFor(tab)),
-                            header: (position) => Column(
-                              children: [
-                                handle(
-                                  TabStrip(
-                                    tabs: tabs,
-                                    active: active,
-                                    position: position,
-                                    onSelect: onSelectTab,
-                                  ),
-                                ),
-                                toolbar,
-                              ],
-                            ),
-                          ),
-                        ),
+                const SizedBox(height: 6),
+                WorkloadRow(workload),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// In progress, To review, Due soon, Overdue: a coloured count over a dot
+/// and its label. On the home card and at the top of My Workbench.
+class WorkloadRow extends StatelessWidget {
+  const WorkloadRow(this.workload, {super.key});
+
+  final Workload workload;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final stats = [
+      (workload.inProgress, 'In progress', c.tintBlueText, c.actionPrimary),
+      (workload.toReview, 'To review', c.tintOrangeText, c.tintOrangeText),
+      (workload.dueSoon, 'Due soon', c.tintAmberText, c.tintAmberText),
+      (workload.overdue, 'Overdue', c.tintRedText, c.actionDanger),
+    ];
+    return Row(
+      children: [
+        for (final (n, label, count, dot) in stats)
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$n',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w500,
+                    color: count,
+                  ),
+                ),
+                Row(
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: dot,
+                        shape: BoxShape.circle,
                       ),
                     ),
-                  ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: c.textMuted),
+                      ),
+                    ),
+                  ],
                 ),
               ],
-            ],
+            ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The top bar and the workload strip, above home's calendar and list.
-class HomeHeader extends StatelessWidget {
-  const HomeHeader({
-    super.key,
-    required this.state,
-    required this.onNotifications,
-    this.onMyActivity,
-    required this.onAccountSettings,
-    required this.onLogOut,
-  });
-
-  final HomeState state;
-  final VoidCallback onNotifications;
-  final VoidCallback? onMyActivity;
-  final VoidCallback onAccountSettings;
-  final VoidCallback onLogOut;
-
-  static const _style = TextStyle(
-    fontSize: 15,
-    fontWeight: FontWeight.w500,
-    letterSpacing: -1,
-    color: Colors.white,
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    // Nothing to show until the user has loaded; the body shows the spinner.
-    if (state.loading) return const SizedBox.shrink();
-    const title = Text('HOME', style: _style);
-    return Column(
-      children: [
-        _TopBar(
-          title: title,
-          user: state.user!,
-          unread: state.unread > 0,
-          onNotifications: onNotifications,
-          onMyActivity: onMyActivity,
-          onAccountSettings: onAccountSettings,
-          onLogOut: onLogOut,
-        ),
-        // The full-screen calendar hides it.
-        if (!state.calendarExpanded) StatsStrip(state.workload),
       ],
-    );
-  }
-}
-
-/// "HOME" on black with the Log, bell and avatar in one outlined pill, as in
-/// the pen file (2026-11-10). The black runs under the status bar.
-class _TopBar extends StatelessWidget {
-  const _TopBar({
-    required this.title,
-    required this.user,
-    required this.unread,
-    required this.onNotifications,
-    this.onMyActivity,
-    required this.onAccountSettings,
-    required this.onLogOut,
-  });
-
-  final Widget title;
-  final User user;
-  final bool unread;
-  final VoidCallback onNotifications;
-  final VoidCallback? onMyActivity;
-  final VoidCallback onAccountSettings;
-  final VoidCallback onLogOut;
-
-  static const _pill = Color(0xFF262626);
-
-  Widget _button(Widget child, {VoidCallback? onTap, String? tooltip}) {
-    Widget w = Container(
-      width: 36,
-      height: 28,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: _pill,
-        borderRadius: BorderRadius.circular(100),
-      ),
-      child: child,
-    );
-    if (onTap != null) {
-      w = InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(100),
-        child: w,
-      );
-    }
-    return tooltip == null ? w : Tooltip(message: tooltip, child: w);
-  }
-
-  @override
-  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle.light,
-    child: Container(
-      color: Colors.black,
-      padding: EdgeInsets.fromLTRB(
-        16,
-        MediaQuery.viewPaddingOf(context).top,
-        16,
-        0,
-      ),
-      child: SizedBox(
-        height: 61,
-        child: Row(
-          children: [
-            Expanded(child: title),
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                border: Border.all(color: _pill),
-                borderRadius: BorderRadius.circular(100),
-              ),
-              child: Row(
-                spacing: 4,
-                children: [
-                  if (onMyActivity != null)
-                    _button(
-                      const RotatedBox(
-                        quarterTurns: 1,
-                        child: Icon(
-                          Icons.commit,
-                          size: 20,
-                          color: Colors.white,
-                        ),
-                      ),
-                      onTap: onMyActivity,
-                      tooltip: 'My activity',
-                    ),
-                  _button(
-                    SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          const Icon(
-                            Icons.notifications_none,
-                            size: 20,
-                            color: Colors.white,
-                          ),
-                          if (unread)
-                            // 6px red dot with a 1.5px white ring (hifi H1).
-                            Positioned(
-                              left: 13,
-                              top: 0,
-                              child: Container(
-                                width: 9,
-                                height: 9,
-                                decoration: BoxDecoration(
-                                  color: V1Colors.destructive,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 1.5,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    onTap: onNotifications,
-                    tooltip: unread ? 'Notifications, unread' : 'Notifications',
-                  ),
-                  _button(
-                    _AccountMenu(
-                      user: user,
-                      onMyActivity: onMyActivity,
-                      onAccountSettings: onAccountSettings,
-                      onLogOut: onLogOut,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// The avatar, opening the user's name and email, account settings and
-/// log out (arcbyte lofi T4, hifi H2).
-class _AccountMenu extends StatelessWidget {
-  const _AccountMenu({
-    required this.user,
-    this.onMyActivity,
-    required this.onAccountSettings,
-    required this.onLogOut,
-  });
-
-  final User user;
-  final VoidCallback? onMyActivity;
-  final VoidCallback onAccountSettings;
-  final VoidCallback onLogOut;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget item(IconData icon, String label, Color color) => Row(
-      children: [
-        Icon(icon, size: 20, color: color),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Text(
-            label,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 15, color: color),
-          ),
-        ),
-      ],
-    );
-    return PopupMenuButton<VoidCallback>(
-      tooltip: 'Account',
-      position: PopupMenuPosition.under,
-      color: V1Colors.background,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(6),
-        side: const BorderSide(color: V1Colors.border),
-      ),
-      onSelected: (action) => action(),
-      itemBuilder: (_) => [
-        PopupMenuItem(
-          enabled: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                user.name,
-                style: const TextStyle(
-                  fontSize: 15,
-                  color: V1Colors.foreground,
-                ),
-              ),
-              if (user.email != null)
-                Text(
-                  user.email!,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: V1Colors.mutedForeground,
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(),
-        if (onMyActivity != null)
-          PopupMenuItem(
-            value: onMyActivity,
-            child: item(Icons.history, 'my activity', V1Colors.foreground),
-          ),
-        PopupMenuItem(
-          value: onAccountSettings,
-          child: item(
-            Icons.settings_outlined,
-            'account settings',
-            V1Colors.foreground,
-          ),
-        ),
-        PopupMenuItem(
-          value: onLogOut,
-          child: item(Icons.logout, 'log out', V1Colors.destructive),
-        ),
-      ],
-      child: CircleAvatar(
-        radius: 10,
-        backgroundColor: V1Colors.primary,
-        child: Text(
-          user.name.isEmpty ? '?' : user.name[0].toUpperCase(),
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Toolbar extends StatelessWidget {
-  const _Toolbar({
-    required this.count,
-    required this.customised,
-    required this.onSearch,
-    required this.onViewOptions,
-    this.onMembers,
-    this.onRepeating,
-    this.onActivity,
-  });
-
-  final int count;
-
-  /// Group, sort or a filter differs from the default.
-  final bool customised;
-  final VoidCallback onSearch;
-  final VoidCallback onViewOptions;
-  final VoidCallback? onMembers;
-  final VoidCallback? onRepeating;
-  final VoidCallback? onActivity;
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = AppPalette.of(context).muted;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 4, 0),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              '$count open',
-              style: TextStyle(fontSize: 12, color: muted),
-            ),
-          ),
-          if (onMembers != null)
-            IconButton(
-              onPressed: onMembers,
-              tooltip: 'Members',
-              icon: Icon(Icons.group_outlined, color: muted),
-            ),
-          if (onRepeating != null)
-            IconButton(
-              onPressed: onRepeating,
-              tooltip: 'Repeating',
-              icon: Icon(Icons.repeat, color: muted),
-            ),
-          if (onActivity != null)
-            IconButton(
-              onPressed: onActivity,
-              tooltip: 'Activity',
-              icon: Icon(Icons.history, color: muted),
-            ),
-          IconButton(
-            onPressed: onSearch,
-            tooltip: 'Search',
-            icon: Icon(Icons.search, color: muted),
-          ),
-          IconButton(
-            onPressed: onViewOptions,
-            tooltip: 'View options',
-            icon: Icon(
-              Icons.tune,
-              color: customised ? V1Colors.primary : muted,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SearchField extends StatelessWidget {
-  const _SearchField({required this.onChanged, required this.onClose});
-
-  final ValueChanged<String> onChanged;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    OutlineInputBorder border(Color c, double w) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(6),
-      borderSide: BorderSide(color: c, width: w),
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: TextField(
-        autofocus: true,
-        onChanged: onChanged,
-        textInputAction: TextInputAction.search,
-        style: TextStyle(
-          fontSize: 15,
-          color: AppPalette.of(context).foreground,
-        ),
-        decoration: InputDecoration(
-          isDense: true,
-          hintText: 'search tasks',
-          hintStyle: const TextStyle(color: V1Colors.placeholder),
-          prefixIcon: const Icon(Icons.search, color: V1Colors.mutedForeground),
-          suffixIcon: IconButton(
-            onPressed: onClose,
-            tooltip: 'Close search',
-            icon: const Icon(Icons.close, color: V1Colors.mutedForeground),
-          ),
-          enabledBorder: border(V1Colors.border, 1),
-          focusedBorder: border(V1Colors.primary, 2),
-        ),
-      ),
     );
   }
 }
@@ -653,63 +622,57 @@ class _DayChip extends StatelessWidget {
   final VoidCallback onClear;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: V1Colors.primary,
-    borderRadius: BorderRadius.circular(6),
-    child: InkWell(
-      onTap: onClear,
-      borderRadius: BorderRadius.circular(6),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.calendar_today_outlined,
-              size: 16,
-              color: Colors.white,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: Colors.white,
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Material(
+      color: c.actionPrimary,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onClear,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 4, 6, 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(label, style: TextStyle(fontSize: 12, color: c.textOnColor)),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.close,
+                size: 14,
+                color: c.textOnColor,
+                semanticLabel: 'Clear day',
               ),
-            ),
-            const SizedBox(width: 6),
-            const Icon(
-              Icons.close,
-              size: 16,
-              color: Colors.white,
-              semanticLabel: 'Clear day',
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _GroupHeader extends StatelessWidget {
-  const _GroupHeader(this.label, {this.alert = false});
+  const _GroupHeader(this.label, {required this.alert});
 
   final String label;
-
-  /// OVERDUE is red.
   final bool alert;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-    child: Text(
-      label,
-      style: groupLabelStyle(
-        color: alert ? V1Colors.destructive : AppPalette.of(context).muted,
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(15, 14, 15, 6),
+      child: Text(
+        label.toUpperCase(),
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          letterSpacing: 0.5,
+          color: alert ? c.tintRedText : c.textMuted,
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _CompletedRow extends StatelessWidget {
@@ -725,26 +688,22 @@ class _CompletedRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = AppPalette.of(context).muted;
+    final c = AppColors.of(context);
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        padding: const EdgeInsets.fromLTRB(15, 14, 15, 10),
         child: Row(
           children: [
             Text(
-              'completed ($count)',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: muted,
-              ),
+              'Completed ($count)',
+              style: TextStyle(fontSize: 13, color: c.textMuted),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             Icon(
               open ? Icons.expand_less : Icons.expand_more,
-              size: 20,
-              color: muted,
+              size: 18,
+              color: c.textMuted,
             ),
           ],
         ),
@@ -753,31 +712,104 @@ class _CompletedRow extends StatelessWidget {
   }
 }
 
+/// `home ! empty`: an inbox, "No tasks here", "Tap + to add one".
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
 
   @override
   Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
+    final c = AppColors.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: 64),
+      padding: const EdgeInsets.only(top: 56),
       child: Column(
         children: [
-          Icon(Icons.inbox_outlined, size: 40, color: p.control),
+          Icon(Icons.inbox_outlined, size: 36, color: c.textFaint),
           const SizedBox(height: 12),
           Text(
-            'no tasks here',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-              color: p.foreground,
-            ),
+            'No tasks here',
+            style: TextStyle(fontSize: 15, color: c.textFaint),
           ),
           const SizedBox(height: 4),
           Text(
-            'tap + to add one',
-            style: TextStyle(fontSize: 13, color: p.muted),
+            'Tap + to add one',
+            style: TextStyle(fontSize: 13, color: c.textSubtle),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Loading: grey rows where the list will be.
+class _Skeleton extends StatelessWidget {
+  const _Skeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    Widget box(double w, double h) => Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(
+        color: c.surfaceRaised,
+        borderRadius: BorderRadius.circular(6),
+      ),
+    );
+    return ListView(
+      key: const Key('home-skeleton'),
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(15, 12, 15, 0),
+      children: [
+        for (var i = 0; i < 5; i++)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              children: [
+                box(24, 24),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      box(180, 14),
+                      const SizedBox(height: 8),
+                      box(120, 10),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _RetryBanner extends StatelessWidget {
+  const _RetryBanner({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(15, 8, 15, 0),
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: c.tintRedBg,
+        border: Border.all(color: c.tintRedBorder),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              "Couldn't load your tasks",
+              style: TextStyle(fontSize: 14, color: c.tintRedText),
+            ),
+          ),
+          TextButton(onPressed: onRetry, child: const Text('Retry')),
         ],
       ),
     );

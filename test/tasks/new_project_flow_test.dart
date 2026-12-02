@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tasko/core/theme/app_theme.dart';
-import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/models.dart';
-import 'package:tasko/tasks/screens/home_panel.dart';
 import 'package:tasko/tasks/screens/new_project_sheet.dart';
 import 'package:tasko/tasks/task_rules.dart';
 import 'package:tasko/tasks/tasks_api.dart';
@@ -23,27 +19,6 @@ class _PlainMember extends FakeTasksApi {
 
 void main() {
   final now = DateTime(2026, 10, 7, 10);
-
-  Future<HomeCubit> pump(WidgetTester tester, FakeTasksApi api) async {
-    tester.view.physicalSize = const Size(393 * 3, 852 * 3);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-    final cubit = HomeCubit(api, now: () => now)..load();
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: v1Theme,
-        home: RepositoryProvider<TasksApi>.value(
-          value: api,
-          child: BlocProvider.value(
-            value: cubit,
-            child: HomePanel(onLogOut: () {}),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    return cubit;
-  }
 
   testWidgets('a division lead creates a project', (tester) async {
     final api = FakeTasksApi(today: now);
@@ -74,12 +49,9 @@ void main() {
     expect(made?.role, 'owner');
   });
 
-  testWidgets('a plain member does not see "new project"', (tester) async {
-    await pump(tester, _PlainMember(today: now));
-    expect(find.byTooltip('New project'), findsNothing);
-    await tester.tap(find.byTooltip('Account'));
-    await tester.pumpAndSettle();
-    expect(find.text('account settings'), findsOneWidget);
-    expect(find.text('new project'), findsNothing);
+  // The create menu (B39) shows New Project only where this holds.
+  test('a plain member may not create a project', () async {
+    final tabs = await _PlainMember(today: now).myTabs();
+    expect(tabs.where(canCreateProject), isEmpty);
   });
 }

@@ -5,9 +5,9 @@ import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/screens/home_panel.dart';
+import 'package:tasko/tasks/screens/home_view.dart';
 import 'package:tasko/tasks/screens/task_detail_sheet.dart';
 import 'package:tasko/tasks/tasks_api.dart';
-import 'package:tasko/tasks/widgets/tab_strip.dart';
 
 import '../open_from_button.dart';
 
@@ -36,32 +36,21 @@ void main() {
           value: api,
           child: BlocProvider(
             create: (_) => HomeCubit(api, now: () => now)..load(),
-            child: HomePanel(onLogOut: () {}),
+            child: const HomePanel(),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    if (tab == 'private') {
-      // Not a home tab: it lives on My Workspace (decision 0020).
-      tester.element(find.byType(HomePanel)).read<HomeCubit>().openWorkspace();
-      await tester.pumpAndSettle();
-    } else {
-      await tester.ensureVisible(
-        find.descendant(of: find.byType(TabStrip), matching: find.text(tab)),
-      );
-    }
-    await tester.pumpAndSettle();
-    // the tab bar's, not a row's scope text
-    await tester.tap(
-      find.descendant(of: find.byType(TabStrip), matching: find.text(tab)),
-    );
+    // v2 home has no division or Private chip (0033): pick the tab directly.
+    final cubit = tester.element(find.byType(HomePanel)).read<HomeCubit>();
+    await cubit.selectTab(cubit.state.tabs.firstWhere((t) => t.name == tab));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text(task),
       100,
       scrollable: find.descendant(
-        of: find.byType(ListView),
+        of: find.byType(TaskList),
         matching: find.byType(Scrollable),
       ),
     );
@@ -242,13 +231,31 @@ void main() {
   ) async {
     await open(tester, 'tasko-web', 'Deploy staging');
     expect(
-      tester.widget<TextField>(find.byType(TextField).first).readOnly,
+      tester
+          .widget<TextField>(
+            find
+                .descendant(
+                  of: find.byType(TaskDetailView),
+                  matching: find.byType(TextField),
+                )
+                .first,
+          )
+          .readOnly,
       isTrue,
     );
     await tester.tap(find.byTooltip('Edit'));
     await tester.pumpAndSettle();
     expect(
-      tester.widget<TextField>(find.byType(TextField).first).readOnly,
+      tester
+          .widget<TextField>(
+            find
+                .descendant(
+                  of: find.byType(TaskDetailView),
+                  matching: find.byType(TextField),
+                )
+                .first,
+          )
+          .readOnly,
       isFalse,
     );
     expect(button('save'), findsOneWidget);
@@ -258,7 +265,15 @@ void main() {
     await open(tester, 'tasko-web', 'Deploy staging');
     await tester.tap(find.byTooltip('Edit'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, 'Deploy prod');
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(TaskDetailView),
+            matching: find.byType(TextField),
+          )
+          .first,
+      'Deploy prod',
+    );
     await tester.tap(button('save'));
     await tester.pumpAndSettle();
     expect(button('save'), findsNothing);
@@ -269,7 +284,15 @@ void main() {
     await open(tester, 'tasko-web', 'Deploy staging');
     await tester.tap(find.byTooltip('Edit'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, 'Deploy prod');
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(TaskDetailView),
+            matching: find.byType(TextField),
+          )
+          .first,
+      'Deploy prod',
+    );
     await tester.tap(button('cancel'));
     await tester.pumpAndSettle();
     expect(find.text('Deploy prod'), findsNothing);

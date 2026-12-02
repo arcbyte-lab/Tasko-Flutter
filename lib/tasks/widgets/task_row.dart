@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../models.dart';
 import '../task_rules.dart';
 import 'task_badges.dart';
 
-/// The task row of hifi H1 (the pen file's `hifi / Task Row`, 62 tall): the
+/// The task row (v2 frames `home ! default`; first drawn as hifi H1): the
 /// assignee's avatar, then two lines. Line 1: the title and the due date
 /// ("Overdue Oct 3" in red). Line 2: the task code and where the task lives
 /// ("TECH-0141 · tech"), the priority badge, and the status badge on the right.
@@ -49,7 +50,7 @@ class TaskRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
+    final c = AppColors.of(context);
     final done = task.status == TaskStatus.done;
     final overdue = isOverdue(task, now);
     final due = task.dueDate;
@@ -59,17 +60,13 @@ class TaskRow extends StatelessWidget {
     // "TECH-0141 · tech": the code, then where the task lives (a division or a
     // project), with a space each side of the dot.
     final idText = [?task.code, ?tabName].join(' · ');
-    final small = TextStyle(fontSize: 12, height: 15 / 12, color: p.muted);
+    final small = TextStyle(fontSize: 12, height: 15 / 12, color: c.textMuted);
 
     return InkWell(
       onTap: onTap,
       child: Container(
         constraints: const BoxConstraints(minHeight: 62),
-        // 62 tall with the 1px line, as in the pen.
-        padding: const EdgeInsets.fromLTRB(15, 10, 15, 9),
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: p.border)),
-        ),
+        padding: const EdgeInsets.fromLTRB(15, 10, 15, 10),
         child: Row(
           spacing: 12,
           children: [
@@ -92,7 +89,7 @@ class TaskRow extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 15,
                               height: 19 / 15,
-                              color: done ? p.muted : p.foreground,
+                              color: done ? c.textMuted : c.textDefault,
                             ),
                           ),
                         ),
@@ -107,7 +104,7 @@ class TaskRow extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: overdue
-                                  ? small.copyWith(color: V1Colors.destructive)
+                                  ? small.copyWith(color: c.tintRedText)
                                   : small,
                             ),
                           ),
@@ -152,7 +149,7 @@ class TaskRow extends StatelessWidget {
 }
 
 /// The 24px avatar on the left of a task row: the viewer's is solid blue,
-/// anyone else's the light #E0F2FE (H0), and nobody's a grey disc.
+/// anyone else's a slate tint, and nobody's a raised disc.
 class TaskAvatar extends StatelessWidget {
   const TaskAvatar(this.user, {super.key, this.mine = false});
 
@@ -161,6 +158,7 @@ class TaskAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final u = user;
     return Container(
       width: 24,
@@ -169,23 +167,19 @@ class TaskAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: u == null
-            ? V1Colors.secondary
+            ? c.surfaceRaised
             : mine
-            ? const Color(0xFF2563EB)
-            : V1Colors.accent,
+            ? c.actionPrimary
+            : c.tintSlateBg,
       ),
       child: u == null
-          ? const Icon(
-              Icons.person_outline,
-              size: 14,
-              color: V1Colors.mutedForeground,
-            )
+          ? Icon(Icons.person_outline, size: 14, color: c.textMuted)
           : Text(
               u.name[0].toUpperCase(),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: mine ? Colors.white : V1Colors.accentForeground,
+                color: mine ? c.textOnColor : c.tintSlateText,
               ),
             ),
     );

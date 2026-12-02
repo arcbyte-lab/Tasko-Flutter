@@ -5,6 +5,7 @@ import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/screens/home_panel.dart';
 import 'package:tasko/tasks/tasks_api.dart';
+import 'package:tasko/tasks/widgets/home_calendar.dart';
 
 /// A ListView adds the screen's top inset (the status bar) as padding unless
 /// told not to, which left a blank gap between the list toolbar and the first
@@ -31,17 +32,16 @@ void main() {
           value: api,
           child: BlocProvider(
             create: (_) => HomeCubit(api, now: () => now)..load(),
-            child: HomePanel(onLogOut: () {}),
+            child: const HomePanel(),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('tasko-web'));
-    await tester.pumpAndSettle();
-    final toolbar = tester.getRect(find.textContaining(' open').first);
+    // The list starts right under the calendar, whatever the status bar.
+    final calendar = tester.getRect(find.byType(HomeCalendar));
     final group = tester.getRect(find.text('OVERDUE').first);
-    return group.top - toolbar.bottom;
+    return group.top - calendar.bottom;
   }
 
   testWidgets('the status bar inset does not push the list down', (

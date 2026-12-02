@@ -175,9 +175,10 @@ class RepeatingSeries {
   final bool ended;
 }
 
-/// [myTasks] is not a place: it gathers the user's tasks from the other
-/// tabs (arcbyte decision 0017) and never goes to the API.
-enum TabKind { myTasks, private, division, project }
+/// [myTasks] and [allTasks] are not places and never go to the API.
+/// [myTasks] gathers the user's tasks from the other tabs (arcbyte decision
+/// 0017); [allTasks] gathers every division and project task (0033).
+enum TabKind { myTasks, allTasks, private, division, project }
 
 /// A tab on the home screen: `private`, a division, or a project
 /// (arcbyte decision 0002).
@@ -195,6 +196,7 @@ class TaskTab {
 
   static const private = TaskTab(TabKind.private, 0, 'private');
   static const myTasks = TaskTab(TabKind.myTasks, 0, 'my tasks');
+  static const allTasks = TaskTab(TabKind.allTasks, 0, 'all tasks');
 
   @override
   bool operator ==(Object other) =>

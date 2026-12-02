@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_palette.dart';
 import '../models.dart';
 
 /// The priority and status badges of the task row (hifi H1, the pen file's
 /// `hifi / Task Row` and `hifi / My Workspace / Task Row`): 12 medium, radius
-/// 6, padding 2/8, a 1px border. Light and dark follow the palette.
+/// 6, padding 2/8, a 1px border. Light and dark follow the theme.
 class _Badge extends StatelessWidget {
   const _Badge({
     required this.label,
@@ -13,6 +12,7 @@ class _Badge extends StatelessWidget {
     required this.border,
     required this.text,
     this.dot,
+    this.bars,
   });
 
   final String label;
@@ -22,6 +22,9 @@ class _Badge extends StatelessWidget {
 
   /// The 6px dot before the label (status badges only).
   final Color? dot;
+
+  /// How many of the four signal bars are lit (priority badges only, v2).
+  final int? bars;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -36,6 +39,22 @@ class _Badge extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: 6,
       children: [
+        if (bars case final lit?)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: 1.5,
+            children: [
+              for (var i = 0; i < 4; i++)
+                Container(
+                  width: 2.5,
+                  height: 4.0 + i * 2.5,
+                  decoration: BoxDecoration(
+                    color: i < lit ? text : text.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(1),
+                  ),
+                ),
+            ],
+          ),
         if (dot != null)
           Container(
             width: 6,
@@ -96,8 +115,10 @@ class PriorityBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l = (AppPalette.of(context).isDark ? _dark : _light)[priority]!;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final l = (dark ? _dark : _light)[priority]!;
     return _Badge(
+      bars: priority.index + 1,
       label: label(priority),
       fill: l.fill,
       border: l.border,
@@ -184,7 +205,8 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final map = AppPalette.of(context).isDark ? _dark : _light;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final map = dark ? _dark : _light;
     final l = map[status == TaskStatus.todo ? TaskStatus.waiting : status]!;
     return _Badge(
       label: label(status),
