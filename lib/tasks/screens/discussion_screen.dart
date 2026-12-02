@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../account/appearance_page.dart' show BackPill;
 import '../../core/theme/app_colors.dart';
-import '../../core/toast.dart';
 import '../discussion_cubit.dart';
 import '../home_cubit.dart';
 import '../models.dart';
@@ -295,7 +294,6 @@ Future<void> openConversation(
             state: state,
             now: DateTime.now(),
             onSend: cubit.send,
-            onAttach: () => showToast(context, 'attachments come with Media'),
             onOpenTask: () => showTaskDetailSheet(
               context,
               api: api,
@@ -321,7 +319,7 @@ class ConversationView extends StatefulWidget {
     required this.state,
     required this.now,
     required this.onSend,
-    required this.onAttach,
+    this.onAttach,
     required this.onOpenTask,
   });
 
@@ -330,7 +328,10 @@ class ConversationView extends StatefulWidget {
   final ConversationState state;
   final DateTime now;
   final Future<void> Function(String text) onSend;
-  final VoidCallback onAttach;
+
+  /// Null shows attach muted: photos in comments wait on the owner's call
+  /// at the end of phase 2.
+  final VoidCallback? onAttach;
   final VoidCallback onOpenTask;
 
   @override
@@ -476,7 +477,12 @@ class _ConversationViewState extends State<ConversationView> {
                     IconButton(
                       onPressed: widget.onAttach,
                       tooltip: 'Attach',
-                      icon: Icon(Icons.attach_file, color: c.iconDefault),
+                      icon: Icon(
+                        Icons.attach_file,
+                        color: widget.onAttach == null
+                            ? c.textDisabled
+                            : c.iconDefault,
+                      ),
                     ),
                     Expanded(
                       child: TextField(
