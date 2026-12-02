@@ -4,18 +4,23 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../account/appearance_page.dart' show BackPill;
 import '../../core/theme/app_colors.dart';
+import '../../core/toast.dart';
 import '../models.dart';
 import '../task_rules.dart';
 import '../tasks_api.dart';
+import 'image_viewer.dart';
 
 /// The Media tab (B25), frames `media ! default`, `media ! project` and
 /// `media ! files`: folders, then a folder's task folders, then a task's
 /// files. The open folder and task are UI state; the nav bar stays below.
 class MediaTab extends StatefulWidget {
-  const MediaTab({super.key, this.now});
+  const MediaTab({super.key, this.now, this.download});
 
   /// For tests; the clock otherwise.
   final DateTime? now;
+
+  /// For tests; the viewer saves to the gallery otherwise.
+  final Future<void> Function(MediaFile)? download;
 
   @override
   State<MediaTab> createState() => _MediaTabState();
@@ -54,6 +59,15 @@ class _MediaTabState extends State<MediaTab> {
         load: () => api.mediaFiles(t.taskId),
         now: now,
         onBack: _back,
+        onOpenImage: (images, i) => openImageViewer(
+          context,
+          api: api,
+          images: images,
+          index: i,
+          task: (id: t.taskId, code: t.code, name: t.name, place: f.name),
+          now: widget.now,
+          download: widget.download,
+        ),
       ),
     };
     return PopScope(
@@ -191,6 +205,7 @@ class _FilesPage extends StatefulWidget {
     required this.load,
     required this.now,
     required this.onBack,
+    required this.onOpenImage,
   });
 
   final MediaFolder folder;
@@ -198,6 +213,9 @@ class _FilesPage extends StatefulWidget {
   final Future<List<MediaFile>> Function() load;
   final DateTime now;
   final VoidCallback onBack;
+
+  /// Opens the viewer over [images] at the tapped one.
+  final void Function(List<MediaFile> images, int index) onOpenImage;
 
   @override
   State<_FilesPage> createState() => _FilesPageState();
@@ -232,7 +250,8 @@ class _FilesPageState extends State<_FilesPage> {
           _query,
           (f) => f.name,
         );
-        // Tapping an image opens imagesIn(files) in the viewer: B35.
+        // The viewer swipes through this chip's images (0026).
+        final images = imagesIn(files);
         return _List(
           summary: '${files.length} FILES',
           empty: _query.isEmpty
@@ -244,7 +263,9 @@ class _FilesPageState extends State<_FilesPage> {
               _FileCell(
                 f,
                 now: widget.now,
-                onTap: f.type == MediaType.image ? null : () => _hand(f),
+                onTap: f.type == MediaType.image
+                    ? () => widget.onOpenImage(images, images.indexOf(f))
+                    : () => _hand(f),
               ),
           ],
         );
@@ -258,11 +279,7 @@ class _FilesPageState extends State<_FilesPage> {
       Uri.parse(f.url),
       mode: LaunchMode.externalApplication,
     );
-    if (!ok && mounted) {
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(SnackBar(content: Text('No app can open ${f.name}')));
-    }
+    if (!ok && mounted) showToast(context, 'No app can open ${f.name}');
   }
 }
 
