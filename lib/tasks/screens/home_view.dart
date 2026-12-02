@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../account/appearance_page.dart' show BackPill;
 import '../../core/theme/app_colors.dart';
 import '../home_cubit.dart';
 import '../models.dart';
@@ -815,6 +816,80 @@ class _RetryBanner extends StatelessWidget {
           ),
           TextButton(onPressed: onRetry, child: const Text('Retry')),
         ],
+      ),
+    );
+  }
+}
+
+/// My Workbench (B42), frame `home ! my-workbench`: opened from home's card,
+/// back to home with the "‹ HOME" pill or the back gesture. The four counts
+/// under the title, then search, the My Tasks / Private / project chips, and
+/// the grouped list. No calendar. Replaces My Workspace (0020, 0027).
+class WorkbenchView extends StatelessWidget {
+  const WorkbenchView({
+    super.key,
+    required this.state,
+    required this.onBack,
+    required this.onSelectTab,
+    required this.onToggleCompleted,
+    required this.onOpen,
+    required this.createActions,
+    required this.onSearch,
+  });
+
+  final HomeState state;
+  final VoidCallback onBack;
+  final ValueChanged<TaskTab> onSelectTab;
+  final VoidCallback onToggleCompleted;
+  final ValueChanged<Task> onOpen;
+  final List<CreateAction> createActions;
+
+  /// "" ends the search.
+  final ValueChanged<String> onSearch;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final tabs = state.workspaceTabs;
+    final active = tabs.contains(state.activeTab)
+        ? state.activeTab!
+        : tabs.first;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) onBack();
+      },
+      child: Material(
+        color: c.surfaceBase,
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              HomeTitle(
+                title: 'MY WORKBENCH',
+                state: state,
+                leading: BackPill(onBack, label: 'HOME'),
+                createActions: createActions,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(15, 0, 15, 12),
+                child: WorkloadRow(state.workload),
+              ),
+              SearchPill(onChanged: onSearch),
+              TabChips(tabs: tabs, active: active, onSelect: onSelectTab),
+              Expanded(
+                child: TaskList(
+                  page: state,
+                  // No calendar here, so no day to clear.
+                  onClearDay: () {},
+                  onToggleCompleted: onToggleCompleted,
+                  onOpen: onOpen,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
