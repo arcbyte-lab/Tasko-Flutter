@@ -107,10 +107,13 @@ class _TaskoAppState extends State<TaskoApp> {
       // light theme. The v2 tokens ride along, in the mode just picked, for
       // the v2 parts (the nav bar). ponytail: one wrapper for all of v1; push
       // it down onto the v1 screens that are left once most are restyled.
-      builder: (context, child) => Theme(
-        data: v1Theme.copyWith(extensions: [AppColors.of(context)]),
-        child: child!,
-      ),
+      // Login is v2 (B33) and keeps the v2 theme.
+      builder: (context, child) => api == null
+          ? child!
+          : Theme(
+              data: v1Theme.copyWith(extensions: [AppColors.of(context)]),
+              child: child!,
+            ),
       navigatorKey: _navigator,
       home: _ready == null
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
