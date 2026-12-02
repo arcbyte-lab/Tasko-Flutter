@@ -6,6 +6,7 @@ import '../core/theme/app_colors.dart';
 import '../tasks/home_cubit.dart';
 import '../tasks/screens/discussion_screen.dart';
 import '../tasks/screens/home_panel.dart';
+import '../tasks/screens/media_screen.dart';
 import 'nav_bar.dart';
 
 /// The v2 app shell (B32): one page per tab under the nav bar. Home opens
@@ -31,8 +32,9 @@ class _AppShellState extends State<AppShell> {
       body: switch (_tab) {
         NavTab.home => HomePanel(onLogOut: widget.onLogOut),
         NavTab.discussion => const DiscussionTab(),
+        NavTab.media => const MediaTab(),
         NavTab.account => const AccountTab(),
-        // Built in their own phases: Media (2), Recurring (6).
+        // Built in its own phase: Recurring (6).
         final tab => _NotYet(tab),
       },
       bottomNavigationBar: NavBar(

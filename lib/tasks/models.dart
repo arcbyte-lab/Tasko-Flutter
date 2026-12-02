@@ -440,3 +440,75 @@ class AppNotification {
     readAt: readAt ?? at,
   );
 }
+
+/// A Media folder (A5): a project, or a division's tasks outside any
+/// project. [division] is the project's division; null on a division folder.
+class MediaFolder {
+  const MediaFolder({
+    required this.kind,
+    required this.id,
+    required this.name,
+    this.division,
+    required this.files,
+    this.lastUpdated,
+  });
+
+  final TabKind kind;
+  final int id;
+  final String name;
+  final String? division;
+  final int files;
+
+  /// Null while the folder holds no files.
+  final DateTime? lastUpdated;
+}
+
+/// A task folder inside a [MediaFolder].
+class TaskFolder {
+  const TaskFolder({
+    required this.taskId,
+    this.code,
+    required this.name,
+    required this.files,
+    this.lastUpdated,
+  });
+
+  final int taskId;
+  final String? code;
+  final String name;
+  final int files;
+  final DateTime? lastUpdated;
+}
+
+enum MediaType { image, document, link }
+
+/// One of a task's files: an attachment or a proof. [url] is a signed link
+/// that needs no login, or the link itself when [type] is a link.
+class MediaFile {
+  const MediaFile({
+    required this.id,
+    required this.name,
+    required this.type,
+    this.size,
+    this.mime,
+    this.width,
+    this.height,
+    required this.url,
+    this.uploadedAt,
+    required this.uploader,
+  });
+
+  /// `attachment-<n>` or `proof-<n>`.
+  final String id;
+  final String name;
+  final MediaType type;
+
+  /// Bytes; null for a link.
+  final int? size;
+  final String? mime;
+  final int? width;
+  final int? height;
+  final String url;
+  final DateTime? uploadedAt;
+  final User uploader;
+}
