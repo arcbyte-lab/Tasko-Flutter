@@ -111,15 +111,15 @@ class MembersView extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: V1Colors.background,
         surfaceTintColor: Colors.transparent,
-        foregroundColor: AppColors.foreground,
+        foregroundColor: V1Colors.foreground,
         titleSpacing: 0,
         title: Text(
           '${tab.name} members',
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
         ),
-        shape: const Border(bottom: BorderSide(color: AppColors.border)),
+        shape: const Border(bottom: BorderSide(color: V1Colors.border)),
         actions: [
           if (manages)
             TextButton(
@@ -147,11 +147,11 @@ class MembersView extends StatelessWidget {
                       final items => PopupMenuButton<VoidCallback>(
                         tooltip: 'Member options',
                         position: PopupMenuPosition.under,
-                        color: AppColors.background,
+                        color: V1Colors.background,
                         onSelected: (action) => action(),
                         icon: const Icon(
                           Icons.more_vert,
-                          color: AppColors.mutedForeground,
+                          color: V1Colors.mutedForeground,
                         ),
                         itemBuilder: (_) => [
                           for (final (label, action) in items)
@@ -164,8 +164,8 @@ class MembersView extends StatelessWidget {
                                   color:
                                       label == 'remove' ||
                                           label == 'leave project'
-                                      ? AppColors.destructive
-                                      : AppColors.foreground,
+                                      ? V1Colors.destructive
+                                      : V1Colors.foreground,
                                 ),
                               ),
                             ),

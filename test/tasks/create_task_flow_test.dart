@@ -18,7 +18,7 @@ void main() {
     final cubit = HomeCubit(api, now: () => now)..load();
     await tester.pumpWidget(
       MaterialApp(
-        theme: appTheme,
+        theme: v1Theme,
         home: RepositoryProvider<TasksApi>.value(
           value: api,
           child: BlocProvider.value(

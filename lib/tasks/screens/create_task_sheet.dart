@@ -26,7 +26,7 @@ Future<Task?> showCreateTaskSheet(
   // Keeps a tall sheet (keyboard up) clear of the status bar.
   useSafeArea: true,
   showDragHandle: true,
-  backgroundColor: AppColors.background,
+  backgroundColor: V1Colors.background,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
   ),
@@ -145,7 +145,7 @@ class CreateTaskForm extends StatelessWidget {
     final due = state.dueDate;
     final assignee = state.assignee;
     final isMe = assignee != null && assignee == state.members.firstOrNull;
-    const placeholder = TextStyle(color: AppColors.placeholder);
+    const placeholder = TextStyle(color: V1Colors.placeholder);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -166,7 +166,7 @@ class CreateTaskForm extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w600,
-                color: AppColors.foreground,
+                color: V1Colors.foreground,
               ),
               decoration: InputDecoration.collapsed(
                 hintText: 'new task',
@@ -180,11 +180,11 @@ class CreateTaskForm extends StatelessWidget {
               maxLines: 4,
               style: const TextStyle(
                 fontSize: 15,
-                color: AppColors.mutedForeground,
+                color: V1Colors.mutedForeground,
               ),
               decoration: const InputDecoration.collapsed(
                 hintText: 'add note',
-                hintStyle: TextStyle(color: AppColors.mutedForeground),
+                hintStyle: TextStyle(color: V1Colors.mutedForeground),
               ),
             ),
             const SizedBox(height: 32),
@@ -238,7 +238,7 @@ class CreateTaskForm extends StatelessWidget {
               const SizedBox(height: 8),
               const Text(
                 'a repeating task needs a due date',
-                style: TextStyle(fontSize: 12, color: AppColors.destructive),
+                style: TextStyle(fontSize: 12, color: V1Colors.destructive),
               ),
             ],
             const SizedBox(height: 24),
@@ -274,7 +274,7 @@ class SheetChip extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.iconColor = AppColors.mutedForeground,
+    this.iconColor = V1Colors.mutedForeground,
   });
 
   final IconData icon;
@@ -284,7 +284,7 @@ class SheetChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: AppColors.secondary,
+    color: V1Colors.secondary,
     borderRadius: BorderRadius.circular(6),
     child: InkWell(
       onTap: onTap,
@@ -301,7 +301,7 @@ class SheetChip extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
-                color: AppColors.secondaryForeground,
+                color: V1Colors.secondaryForeground,
               ),
             ),
           ],

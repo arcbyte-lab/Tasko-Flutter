@@ -227,7 +227,7 @@ class TaskDetailView extends StatelessWidget {
     final panel = Container(
       constraints: BoxConstraints(maxHeight: media.size.height * 0.72),
       decoration: BoxDecoration(
-        color: AppColors.background,
+        color: V1Colors.background,
         borderRadius: BorderRadius.circular(18),
         boxShadow: const [
           BoxShadow(
@@ -258,7 +258,7 @@ class TaskDetailView extends StatelessWidget {
             style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w600,
-              color: AppColors.foreground,
+              color: V1Colors.foreground,
             ),
           ),
           const SizedBox(height: 8),
@@ -270,7 +270,7 @@ class TaskDetailView extends StatelessWidget {
             editing: editing,
             style: const TextStyle(
               fontSize: 15,
-              color: AppColors.mutedForeground,
+              color: V1Colors.mutedForeground,
             ),
           ),
           const SizedBox(height: 12),
@@ -292,8 +292,8 @@ class TaskDetailView extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 15,
                     color: task.priority == Priority.urgent
-                        ? AppColors.destructive
-                        : AppColors.foreground,
+                        ? V1Colors.destructive
+                        : V1Colors.foreground,
                   ),
                 ),
               ),
@@ -326,9 +326,7 @@ class TaskDetailView extends StatelessWidget {
                         : repeatSummary(task.repeat!, today),
                     style: TextStyle(
                       fontSize: 15,
-                      color: detail.canRepeat
-                          ? null
-                          : AppColors.mutedForeground,
+                      color: detail.canRepeat ? null : V1Colors.mutedForeground,
                     ),
                   ),
                 ),
@@ -437,7 +435,7 @@ class TaskDetailView extends StatelessWidget {
     if (due == null) {
       return const Text(
         'no date',
-        style: TextStyle(fontSize: 15, color: AppColors.placeholder),
+        style: TextStyle(fontSize: 15, color: V1Colors.placeholder),
       );
     }
     final text =
@@ -447,7 +445,7 @@ class TaskDetailView extends StatelessWidget {
       overdue ? 'overdue · $text' : text,
       style: TextStyle(
         fontSize: 15,
-        color: overdue ? AppColors.destructive : AppColors.foreground,
+        color: overdue ? V1Colors.destructive : V1Colors.foreground,
       ),
     );
   }
@@ -456,7 +454,7 @@ class TaskDetailView extends StatelessWidget {
     if (user == null) {
       return const Text(
         'nobody',
-        style: TextStyle(fontSize: 15, color: AppColors.placeholder),
+        style: TextStyle(fontSize: 15, color: V1Colors.placeholder),
       );
     }
     final isMe = user.id == state.me?.id;
@@ -465,13 +463,13 @@ class TaskDetailView extends StatelessWidget {
       children: [
         CircleAvatar(
           radius: 10,
-          backgroundColor: isMe ? AppColors.primary : AppColors.accent,
+          backgroundColor: isMe ? V1Colors.primary : V1Colors.accent,
           child: Text(
             isMe ? 'M' : user.name[0],
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w600,
-              color: isMe ? Colors.white : AppColors.accentForeground,
+              color: isMe ? Colors.white : V1Colors.accentForeground,
             ),
           ),
         ),
@@ -490,7 +488,7 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const muted = TextStyle(fontSize: 12, color: AppColors.mutedForeground);
+    const muted = TextStyle(fontSize: 12, color: V1Colors.mutedForeground);
     return SizedBox(
       height: 40,
       child: Row(
@@ -558,7 +556,7 @@ class _DetailTabsState extends State<_DetailTabs> {
                         bottom: BorderSide(
                           width: 2,
                           color: i == _index
-                              ? AppColors.primary
+                              ? V1Colors.primary
                               : Colors.transparent,
                         ),
                       ),
@@ -569,8 +567,8 @@ class _DetailTabsState extends State<_DetailTabs> {
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                         color: i == _index
-                            ? AppColors.foreground
-                            : AppColors.mutedForeground,
+                            ? V1Colors.foreground
+                            : V1Colors.mutedForeground,
                       ),
                     ),
                   ),
@@ -645,10 +643,10 @@ class _QuickActions extends StatelessWidget {
               icon,
               size: 20,
               color: disabled
-                  ? AppColors.placeholder
+                  ? V1Colors.placeholder
                   : filled
                   ? Colors.white
-                  : AppColors.mutedForeground,
+                  : V1Colors.mutedForeground,
             ),
           ),
         ),
@@ -763,7 +761,7 @@ class _EditableTextState extends State<_EditableText> {
     decoration: widget.editing
         ? InputDecoration(
             hintText: widget.hint,
-            hintStyle: widget.style.copyWith(color: AppColors.placeholder),
+            hintStyle: widget.style.copyWith(color: V1Colors.placeholder),
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 12,
@@ -771,16 +769,16 @@ class _EditableTextState extends State<_EditableText> {
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(6),
-              borderSide: const BorderSide(color: AppColors.border),
+              borderSide: const BorderSide(color: V1Colors.border),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(6),
-              borderSide: const BorderSide(color: AppColors.border),
+              borderSide: const BorderSide(color: V1Colors.border),
             ),
           )
         : InputDecoration.collapsed(
             hintText: widget.hint,
-            hintStyle: widget.style.copyWith(color: AppColors.placeholder),
+            hintStyle: widget.style.copyWith(color: V1Colors.placeholder),
           ),
   );
 }
@@ -808,17 +806,17 @@ class _PropRow extends StatelessWidget {
     child: Container(
       height: 44,
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.border)),
+        border: Border(bottom: BorderSide(color: V1Colors.border)),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: AppColors.mutedForeground),
+          Icon(icon, size: 20, color: V1Colors.mutedForeground),
           const SizedBox(width: 12),
           Text(
             label,
             style: const TextStyle(
               fontSize: 13,
-              color: AppColors.mutedForeground,
+              color: V1Colors.mutedForeground,
             ),
           ),
           const SizedBox(width: 12),
@@ -836,7 +834,7 @@ class _PropRow extends StatelessWidget {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: V1Colors.border),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: value,
@@ -860,13 +858,11 @@ class StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, fg) = switch (status) {
-      TaskStatus.inProgress => (AppColors.accent, AppColors.accentForeground),
+      TaskStatus.inProgress => (V1Colors.accent, V1Colors.accentForeground),
       TaskStatus.review => (const Color(0xFFFEF3C7), const Color(0xFF92400E)),
       TaskStatus.done => (const Color(0xFFDCFCE7), const Color(0xFF166534)),
-      TaskStatus.todo || TaskStatus.waiting => (
-        AppColors.secondary,
-        AppColors.secondaryForeground,
-      ),
+      TaskStatus.todo ||
+      TaskStatus.waiting => (V1Colors.secondary, V1Colors.secondaryForeground),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -923,8 +919,8 @@ class _SubtasksState extends State<_Subtasks> {
                     style: TextStyle(
                       fontSize: 15,
                       color: t.status == TaskStatus.done
-                          ? AppColors.mutedForeground
-                          : AppColors.foreground,
+                          ? V1Colors.mutedForeground
+                          : V1Colors.foreground,
                     ),
                   ),
                 ),
@@ -938,7 +934,7 @@ class _SubtasksState extends State<_Subtasks> {
             textInputAction: TextInputAction.done,
             decoration: const InputDecoration(
               hintText: 'sub-task',
-              hintStyle: TextStyle(color: AppColors.placeholder),
+              hintStyle: TextStyle(color: V1Colors.placeholder),
               isDense: true,
             ),
             onSubmitted: (v) {
@@ -996,7 +992,7 @@ class _DiscussionState extends State<_Discussion> {
   Widget build(BuildContext context) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(6),
-      borderSide: const BorderSide(color: AppColors.border),
+      borderSide: const BorderSide(color: V1Colors.border),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1010,13 +1006,13 @@ class _DiscussionState extends State<_Discussion> {
               children: [
                 CircleAvatar(
                   radius: 12,
-                  backgroundColor: AppColors.accent,
+                  backgroundColor: V1Colors.accent,
                   child: Text(
                     c.author.name[0],
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.accentForeground,
+                      color: V1Colors.accentForeground,
                     ),
                   ),
                 ),
@@ -1039,7 +1035,7 @@ class _DiscussionState extends State<_Discussion> {
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w400,
-                                color: AppColors.mutedForeground,
+                                color: V1Colors.mutedForeground,
                               ),
                             ),
                           ],
@@ -1059,14 +1055,14 @@ class _DiscussionState extends State<_Discussion> {
           style: const TextStyle(fontSize: 15),
           decoration: InputDecoration(
             hintText: 'write a comment…',
-            hintStyle: const TextStyle(color: AppColors.placeholder),
+            hintStyle: const TextStyle(color: V1Colors.placeholder),
             isDense: true,
             border: border,
             enabledBorder: border,
             suffixIcon: IconButton(
               tooltip: 'Send',
               onPressed: _send,
-              icon: const Icon(Icons.send_outlined, color: AppColors.primary),
+              icon: const Icon(Icons.send_outlined, color: V1Colors.primary),
             ),
           ),
         ),
@@ -1087,9 +1083,9 @@ class _EditBar extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(
-      color: AppColors.background,
+      color: V1Colors.background,
       borderRadius: BorderRadius.circular(100),
-      border: Border.all(color: AppColors.border),
+      border: Border.all(color: V1Colors.border),
     ),
     child: Row(
       spacing: 8,
@@ -1100,7 +1096,7 @@ class _EditBar extends StatelessWidget {
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(36),
               shape: const StadiumBorder(),
-              side: const BorderSide(color: AppColors.border),
+              side: const BorderSide(color: V1Colors.border),
             ),
             child: const Text('cancel'),
           ),
@@ -1175,8 +1171,8 @@ class _ActionBar extends StatelessWidget {
                 minimumSize: const Size.fromHeight(36),
                 shape: shape,
                 textStyle: text,
-                foregroundColor: AppColors.destructive,
-                side: const BorderSide(color: AppColors.border),
+                foregroundColor: V1Colors.destructive,
+                side: const BorderSide(color: V1Colors.border),
               ),
               child: const Text('reject'),
             ),
@@ -1198,7 +1194,7 @@ class _ActionBar extends StatelessWidget {
                   : 'done · ${shortDate(completedAt!, today)}',
               style: const TextStyle(
                 fontSize: 13,
-                color: AppColors.mutedForeground,
+                color: V1Colors.mutedForeground,
               ),
             ),
           ],
@@ -1210,9 +1206,9 @@ class _ActionBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: AppColors.background,
+        color: V1Colors.background,
         borderRadius: BorderRadius.circular(100),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: V1Colors.border),
         boxShadow: const [
           BoxShadow(
             color: Color(0x1A000000),
@@ -1240,7 +1236,7 @@ class _PendingPill extends StatelessWidget {
     ),
     child: Text(
       text,
-      style: const TextStyle(fontSize: 12, color: AppColors.mutedForeground),
+      style: const TextStyle(fontSize: 12, color: V1Colors.mutedForeground),
     ),
   );
 }
@@ -1250,7 +1246,7 @@ Future<bool> _confirmArchive(BuildContext context) =>
     showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
-      backgroundColor: AppColors.background,
+      backgroundColor: V1Colors.background,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
@@ -1268,10 +1264,7 @@ Future<bool> _confirmArchive(BuildContext context) =>
               const SizedBox(height: 12),
               const Text(
                 'It leaves every list. This cannot be undone from the app.',
-                style: TextStyle(
-                  fontSize: 15,
-                  color: AppColors.mutedForeground,
-                ),
+                style: TextStyle(fontSize: 15, color: V1Colors.mutedForeground),
               ),
               const SizedBox(height: 24),
               Row(
@@ -1287,7 +1280,7 @@ Future<bool> _confirmArchive(BuildContext context) =>
                     child: FilledButton(
                       onPressed: () => Navigator.pop(context, true),
                       style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.destructive,
+                        backgroundColor: V1Colors.destructive,
                       ),
                       child: const Text('Archive'),
                     ),

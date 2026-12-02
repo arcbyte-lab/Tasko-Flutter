@@ -77,15 +77,15 @@ class RepeatingView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      backgroundColor: AppColors.background,
+      backgroundColor: V1Colors.background,
       surfaceTintColor: Colors.transparent,
-      foregroundColor: AppColors.foreground,
+      foregroundColor: V1Colors.foreground,
       titleSpacing: 0,
       title: Text(
         '${tab.name} repeating',
         style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
       ),
-      shape: const Border(bottom: BorderSide(color: AppColors.border)),
+      shape: const Border(bottom: BorderSide(color: V1Colors.border)),
       actions: [
         TextButton(
           onPressed: onNew,
@@ -141,7 +141,7 @@ class _SeriesRow extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
         decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppColors.border)),
+          border: Border(bottom: BorderSide(color: V1Colors.border)),
         ),
         child: Row(
           children: [
@@ -153,7 +153,7 @@ class _SeriesRow extends StatelessWidget {
                     t.name,
                     style: TextStyle(
                       fontSize: 15,
-                      color: series.ended ? AppColors.mutedForeground : null,
+                      color: series.ended ? V1Colors.mutedForeground : null,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -163,7 +163,7 @@ class _SeriesRow extends StatelessWidget {
                     '${series.ended ? 'ended' : 'next ${dayLabel(t.dueDate!, today)}'}',
                     style: const TextStyle(
                       fontSize: 12,
-                      color: AppColors.mutedForeground,
+                      color: V1Colors.mutedForeground,
                     ),
                   ),
                   if (series.recent.isNotEmpty) ...[
@@ -179,8 +179,8 @@ class _SeriesRow extends StatelessWidget {
                               child: CircleAvatar(
                                 radius: 4,
                                 backgroundColor: onTime
-                                    ? AppColors.primary
-                                    : AppColors.destructive,
+                                    ? V1Colors.primary
+                                    : V1Colors.destructive,
                               ),
                             ),
                           ),
@@ -208,13 +208,13 @@ class Avatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CircleAvatar(
     radius: radius,
-    backgroundColor: AppColors.accent,
+    backgroundColor: V1Colors.accent,
     child: Text(
       user.name[0].toUpperCase(),
       style: TextStyle(
         fontSize: radius - 1,
         fontWeight: FontWeight.w600,
-        color: AppColors.accentForeground,
+        color: V1Colors.accentForeground,
       ),
     ),
   );
@@ -230,7 +230,7 @@ class _Empty extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.repeat, size: 40, color: AppColors.controlBorder),
+          Icon(Icons.repeat, size: 40, color: V1Colors.controlBorder),
           SizedBox(height: 12),
           Text(
             'no repeating tasks yet',
@@ -239,7 +239,7 @@ class _Empty extends StatelessWidget {
           SizedBox(height: 4),
           Text(
             'tap + new to set one up',
-            style: TextStyle(fontSize: 13, color: AppColors.mutedForeground),
+            style: TextStyle(fontSize: 13, color: V1Colors.mutedForeground),
           ),
         ],
       ),

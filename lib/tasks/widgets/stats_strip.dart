@@ -51,7 +51,7 @@ class _Group extends StatelessWidget {
           fontSize: 11,
           fontWeight: FontWeight.w500,
           letterSpacing: 0.5,
-          color: AppColors.placeholder,
+          color: V1Colors.placeholder,
         ),
       ),
       const SizedBox(height: 6),
@@ -99,10 +99,7 @@ class _Stat extends StatelessWidget {
             child: Text(
               label,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.placeholder,
-              ),
+              style: const TextStyle(fontSize: 12, color: V1Colors.placeholder),
             ),
           ),
         ],

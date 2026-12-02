@@ -105,7 +105,7 @@ Future<bool> _confirmDelete(BuildContext context, Task? open, DateTime today) =>
     showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
-      backgroundColor: AppColors.background,
+      backgroundColor: V1Colors.background,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
@@ -128,7 +128,7 @@ Future<bool> _confirmDelete(BuildContext context, Task? open, DateTime today) =>
                           'is deleted. finished tasks stay in the tab.',
                 style: const TextStyle(
                   fontSize: 15,
-                  color: AppColors.mutedForeground,
+                  color: V1Colors.mutedForeground,
                 ),
               ),
               const SizedBox(height: 24),
@@ -145,7 +145,7 @@ Future<bool> _confirmDelete(BuildContext context, Task? open, DateTime today) =>
                     child: FilledButton(
                       onPressed: () => Navigator.pop(context, true),
                       style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.destructive,
+                        backgroundColor: V1Colors.destructive,
                       ),
                       child: const Text('delete'),
                     ),
@@ -192,22 +192,22 @@ class SeriesView extends StatelessWidget {
     final list = history;
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: V1Colors.background,
         surfaceTintColor: Colors.transparent,
-        foregroundColor: AppColors.foreground,
+        foregroundColor: V1Colors.foreground,
         titleSpacing: 0,
         title: Text(
           task.name,
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
         ),
-        shape: const Border(bottom: BorderSide(color: AppColors.border)),
+        shape: const Border(bottom: BorderSide(color: V1Colors.border)),
         actions: [
           PopupMenuButton<SeriesAction>(
             tooltip: 'Repeat options',
             position: PopupMenuPosition.under,
-            color: AppColors.background,
+            color: V1Colors.background,
             onSelected: onAction,
-            icon: const Icon(Icons.more_vert, color: AppColors.mutedForeground),
+            icon: const Icon(Icons.more_vert, color: V1Colors.mutedForeground),
             itemBuilder: (_) => [
               for (final (a, label) in [
                 if (!ended) ...[
@@ -223,8 +223,8 @@ class SeriesView extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       color: a == SeriesAction.delete
-                          ? AppColors.destructive
-                          : AppColors.foreground,
+                          ? V1Colors.destructive
+                          : V1Colors.foreground,
                     ),
                   ),
                 ),
@@ -238,7 +238,7 @@ class SeriesView extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.muted,
+              color: V1Colors.muted,
               borderRadius: BorderRadius.circular(6),
             ),
             child: Row(
@@ -247,7 +247,7 @@ class SeriesView extends StatelessWidget {
                 const Icon(
                   Icons.repeat,
                   size: 16,
-                  color: AppColors.mutedForeground,
+                  color: V1Colors.mutedForeground,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -260,7 +260,7 @@ class SeriesView extends StatelessWidget {
                               'when this task is done.',
                     style: const TextStyle(
                       fontSize: 13,
-                      color: AppColors.mutedForeground,
+                      color: V1Colors.mutedForeground,
                     ),
                   ),
                 ),
@@ -327,7 +327,7 @@ class _OccurrenceRow extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppColors.border)),
+          border: Border(bottom: BorderSide(color: V1Colors.border)),
         ),
         child: Row(
           children: [
@@ -342,7 +342,7 @@ class _OccurrenceRow extends StatelessWidget {
                           t.code!,
                           style: const TextStyle(
                             fontSize: 12,
-                            color: AppColors.mutedForeground,
+                            color: V1Colors.mutedForeground,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -365,7 +365,7 @@ class _OccurrenceRow extends StatelessWidget {
                           assignee?.name ?? 'no assignee',
                           style: const TextStyle(
                             fontSize: 12,
-                            color: AppColors.mutedForeground,
+                            color: V1Colors.mutedForeground,
                           ),
                         ),
                       ),
@@ -380,8 +380,8 @@ class _OccurrenceRow extends StatelessWidget {
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
                             color: onTime
-                                ? AppColors.mutedForeground
-                                : AppColors.destructive,
+                                ? V1Colors.mutedForeground
+                                : V1Colors.destructive,
                           ),
                         ),
                     ],
@@ -396,7 +396,7 @@ class _OccurrenceRow extends StatelessWidget {
               child: const Icon(
                 Icons.link,
                 size: 16,
-                color: AppColors.mutedForeground,
+                color: V1Colors.mutedForeground,
               ),
             ),
           ],

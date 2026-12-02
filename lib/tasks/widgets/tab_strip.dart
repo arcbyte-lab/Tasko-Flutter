@@ -198,7 +198,7 @@ class _Indicator extends CustomPainter {
     final r = Rect.lerp(a, b, p - i)!;
     canvas.drawRect(
       Rect.fromLTWH(r.left, r.bottom - 2, r.width, 2),
-      Paint()..color = AppColors.primary,
+      Paint()..color = V1Colors.primary,
     );
   }
 

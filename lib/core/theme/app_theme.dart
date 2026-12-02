@@ -1,10 +1,45 @@
 import 'package:flutter/material.dart';
 
-/// Light-theme tokens from modern-minimal.css, in the hex the hifi frames use
-/// (arcbyte: ideas/tasko/hipster/hifi-mockup-tickets-for-pen-dev.md).
-// ponytail: light only; the CSS has a .dark theme, add it as a ThemeExtension
-// when dark mode is drawn.
-abstract final class AppColors {
+import 'app_colors.dart';
+
+/// v2 themes (B30): every colour comes from [AppColors].
+final ThemeData darkTheme = _v2Theme(Brightness.dark, AppColors.dark);
+final ThemeData lightTheme = _v2Theme(Brightness.light, AppColors.light);
+
+ThemeData _v2Theme(Brightness brightness, AppColors c) => ThemeData(
+  useMaterial3: true,
+  brightness: brightness,
+  fontFamily: fontFamily,
+  extensions: [c],
+  scaffoldBackgroundColor: c.surfaceBase,
+  colorScheme: ColorScheme(
+    brightness: brightness,
+    primary: c.actionPrimary,
+    onPrimary: c.textOnColor,
+    secondary: c.brand,
+    onSecondary: c.textOnColor,
+    error: c.actionDanger,
+    onError: c.textOnColor,
+    surface: c.surfaceBase,
+    onSurface: c.textDefault,
+    onSurfaceVariant: c.textMuted,
+    surfaceContainer: c.surfaceRaised,
+    outline: c.borderDefault,
+    outlineVariant: c.borderDefault,
+  ),
+  dividerTheme: DividerThemeData(
+    color: c.borderDefault,
+    thickness: 1,
+    space: 1,
+  ),
+  iconTheme: IconThemeData(color: c.iconDefault),
+);
+
+/// v1 light-theme tokens from modern-minimal.css, in the hex the hifi frames
+/// use (arcbyte: ideas/tasko/hipster/hifi-mockup-tickets-for-pen-dev.md).
+/// v1 screens read these until their v2 assembler ticket restyles them on
+/// [AppColors]; delete this and [v1Theme] when the last one is gone.
+abstract final class V1Colors {
   static const background = Color(0xFFFFFFFF);
   static const foreground = Color(0xFF333333);
   static const mutedForeground = Color(0xFF6B7280);
@@ -24,7 +59,7 @@ abstract final class AppColors {
 const fontFamily = 'SpaceGrotesk';
 
 /// Group labels: "WORKSPACES", "OVERDUE", "MONTHLY".
-TextStyle groupLabelStyle({Color color = AppColors.mutedForeground}) =>
+TextStyle groupLabelStyle({Color color = V1Colors.mutedForeground}) =>
     TextStyle(
       fontSize: 12,
       fontWeight: FontWeight.w500,
@@ -32,37 +67,37 @@ TextStyle groupLabelStyle({Color color = AppColors.mutedForeground}) =>
       color: color.withValues(alpha: 0.5),
     );
 
-final ThemeData appTheme = ThemeData(
+final ThemeData v1Theme = ThemeData(
   useMaterial3: true,
   fontFamily: fontFamily,
-  scaffoldBackgroundColor: AppColors.background,
+  scaffoldBackgroundColor: V1Colors.background,
   colorScheme: const ColorScheme.light(
-    primary: AppColors.primary,
+    primary: V1Colors.primary,
     onPrimary: Colors.white,
-    surface: AppColors.background,
-    onSurface: AppColors.foreground,
-    error: AppColors.destructive,
-    outline: AppColors.border,
+    surface: V1Colors.background,
+    onSurface: V1Colors.foreground,
+    error: V1Colors.destructive,
+    outline: V1Colors.border,
   ),
   dividerTheme: const DividerThemeData(
-    color: AppColors.border,
+    color: V1Colors.border,
     thickness: 1,
     space: 1,
   ),
   bottomSheetTheme: const BottomSheetThemeData(
-    dragHandleColor: AppColors.border,
+    dragHandleColor: V1Colors.border,
     dragHandleSize: Size(36, 4),
     modalBarrierColor: Color(0x66000000), // scrim: black at 40%
   ),
   radioTheme: RadioThemeData(
     fillColor: WidgetStateProperty.resolveWith(
       (states) => states.contains(WidgetState.selected)
-          ? AppColors.primary
-          : AppColors.controlBorder,
+          ? V1Colors.primary
+          : V1Colors.controlBorder,
     ),
   ),
   snackBarTheme: SnackBarThemeData(
-    backgroundColor: AppColors.foreground,
+    backgroundColor: V1Colors.foreground,
     contentTextStyle: const TextStyle(
       fontFamily: fontFamily,
       fontSize: 15,

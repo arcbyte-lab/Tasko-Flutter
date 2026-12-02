@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'app_theme.dart';
 
 /// The colours that flip on My Workspace, the one dark screen (hifi H13).
-/// Everything else keeps [AppColors]; a widget reads [AppPalette.of] only
+/// Everything else keeps [V1Colors]; a widget reads [AppPalette.of] only
 /// where it is drawn on both.
 // ponytail: four colours, not a dark ThemeData; widen it if more screens go dark.
 class AppPalette {
@@ -26,10 +26,10 @@ class AppPalette {
   final bool isDark;
 
   static const light = AppPalette(
-    foreground: AppColors.foreground,
-    muted: AppColors.mutedForeground,
-    border: AppColors.border,
-    control: AppColors.controlBorder,
+    foreground: V1Colors.foreground,
+    muted: V1Colors.mutedForeground,
+    border: V1Colors.border,
+    control: V1Colors.controlBorder,
     background: Colors.white,
   );
 

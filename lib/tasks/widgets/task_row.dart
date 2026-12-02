@@ -42,7 +42,7 @@ class TaskRow extends StatelessWidget {
     Priority p, [
     AppPalette palette = AppPalette.light,
   ]) => switch (p) {
-    Priority.urgent => AppColors.destructive,
+    Priority.urgent => V1Colors.destructive,
     Priority.high => palette.foreground,
     Priority.medium || Priority.low => palette.muted,
   };
@@ -107,7 +107,7 @@ class TaskRow extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: overdue
-                                  ? small.copyWith(color: AppColors.destructive)
+                                  ? small.copyWith(color: V1Colors.destructive)
                                   : small,
                             ),
                           ),
@@ -169,23 +169,23 @@ class TaskAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: u == null
-            ? AppColors.secondary
+            ? V1Colors.secondary
             : mine
             ? const Color(0xFF2563EB)
-            : AppColors.accent,
+            : V1Colors.accent,
       ),
       child: u == null
           ? const Icon(
               Icons.person_outline,
               size: 14,
-              color: AppColors.mutedForeground,
+              color: V1Colors.mutedForeground,
             )
           : Text(
               u.name[0].toUpperCase(),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: mine ? Colors.white : AppColors.accentForeground,
+                color: mine ? Colors.white : V1Colors.accentForeground,
               ),
             ),
     );
@@ -229,11 +229,11 @@ class TaskCheckbox extends StatelessWidget {
               height: size,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                color: done ? AppColors.primary : p.background,
+                color: done ? V1Colors.primary : p.background,
                 borderRadius: BorderRadius.circular(4),
                 border: Border.all(
                   width: 1.5,
-                  color: done || review ? AppColors.primary : p.control,
+                  color: done || review ? V1Colors.primary : p.control,
                 ),
               ),
               child: done
@@ -244,7 +244,7 @@ class TaskCheckbox extends StatelessWidget {
                       child: FractionallySizedBox(
                         heightFactor: 0.5,
                         widthFactor: 1,
-                        child: ColoredBox(color: AppColors.accent),
+                        child: ColoredBox(color: V1Colors.accent),
                       ),
                     )
                   : null,

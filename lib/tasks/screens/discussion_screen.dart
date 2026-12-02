@@ -120,21 +120,18 @@ class DiscussionListView extends StatelessWidget {
             decoration: InputDecoration(
               isDense: true,
               hintText: 'Search by task name or code',
-              hintStyle: const TextStyle(color: AppColors.placeholder),
+              hintStyle: const TextStyle(color: V1Colors.placeholder),
               prefixIcon: const Icon(
                 Icons.search,
-                color: AppColors.mutedForeground,
+                color: V1Colors.mutedForeground,
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(6),
-                borderSide: const BorderSide(color: AppColors.border),
+                borderSide: const BorderSide(color: V1Colors.border),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(6),
-                borderSide: const BorderSide(
-                  color: AppColors.primary,
-                  width: 2,
-                ),
+                borderSide: const BorderSide(color: V1Colors.primary, width: 2),
               ),
             ),
           ),
@@ -145,10 +142,7 @@ class DiscussionListView extends StatelessWidget {
             DiscussionList(discussions: []) => const Center(
               child: Text(
                 'no discussions yet',
-                style: TextStyle(
-                  fontSize: 15,
-                  color: AppColors.mutedForeground,
-                ),
+                style: TextStyle(fontSize: 15, color: V1Colors.mutedForeground),
               ),
             ),
             final l => ListView(
@@ -222,7 +216,7 @@ class _Row extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
-        color: unread ? AppColors.muted : null,
+        color: unread ? V1Colors.muted : null,
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -253,7 +247,7 @@ class _Row extends StatelessWidget {
                         relativeTime(d.lastAt, now),
                         style: const TextStyle(
                           fontSize: 12,
-                          color: AppColors.mutedForeground,
+                          color: V1Colors.mutedForeground,
                         ),
                       ),
                       if (unread) ...[
@@ -263,7 +257,7 @@ class _Row extends StatelessWidget {
                           width: 6,
                           height: 6,
                           decoration: const BoxDecoration(
-                            color: AppColors.destructive,
+                            color: V1Colors.destructive,
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -275,7 +269,7 @@ class _Row extends StatelessWidget {
                       d.code!,
                       style: const TextStyle(
                         fontSize: 12,
-                        color: AppColors.mutedForeground,
+                        color: V1Colors.mutedForeground,
                       ),
                     ),
                   Text(
@@ -411,7 +405,7 @@ class _ConversationViewState extends State<ConversationView> {
             style: TextStyle(
               fontSize: 13,
               fontStyle: FontStyle.italic,
-              color: AppColors.mutedForeground,
+              color: V1Colors.mutedForeground,
             ),
           ),
         ),
@@ -464,7 +458,7 @@ class _ConversationViewState extends State<ConversationView> {
                             widget.task.code!,
                             style: const TextStyle(
                               fontSize: 13,
-                              color: AppColors.mutedForeground,
+                              color: V1Colors.mutedForeground,
                             ),
                           ),
                       ],
@@ -475,7 +469,7 @@ class _ConversationViewState extends State<ConversationView> {
                     tooltip: 'Open task',
                     icon: const Icon(
                       Icons.open_in_new,
-                      color: AppColors.mutedForeground,
+                      color: V1Colors.mutedForeground,
                     ),
                   ),
                 ],
@@ -502,13 +496,13 @@ class _ConversationViewState extends State<ConversationView> {
                 decoration: InputDecoration(
                   isDense: true,
                   hintText: 'Write feedback or a progress update',
-                  hintStyle: const TextStyle(color: AppColors.placeholder),
+                  hintStyle: const TextStyle(color: V1Colors.placeholder),
                   prefixIcon: IconButton(
                     onPressed: widget.onAttach,
                     tooltip: 'Attach',
                     icon: const Icon(
                       Icons.attach_file,
-                      color: AppColors.mutedForeground,
+                      color: V1Colors.mutedForeground,
                     ),
                   ),
                   suffixIcon: IconButton(
@@ -516,17 +510,17 @@ class _ConversationViewState extends State<ConversationView> {
                     tooltip: 'Send',
                     icon: const Icon(
                       Icons.send_outlined,
-                      color: AppColors.primary,
+                      color: V1Colors.primary,
                     ),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(6),
-                    borderSide: const BorderSide(color: AppColors.border),
+                    borderSide: const BorderSide(color: V1Colors.border),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(6),
                     borderSide: const BorderSide(
-                      color: AppColors.primary,
+                      color: V1Colors.primary,
                       width: 2,
                     ),
                   ),
@@ -552,14 +546,14 @@ class _DatePill extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         decoration: BoxDecoration(
-          color: AppColors.secondary,
+          color: V1Colors.secondary,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
           text,
           style: const TextStyle(
             fontSize: 13,
-            color: AppColors.secondaryForeground,
+            color: V1Colors.secondaryForeground,
           ),
         ),
       ),
@@ -580,7 +574,7 @@ class _Bubble extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
         decoration: BoxDecoration(
-          color: mine ? AppColors.accent : AppColors.secondary,
+          color: mine ? V1Colors.accent : V1Colors.secondary,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
@@ -593,13 +587,13 @@ class _Bubble extends StatelessWidget {
                     text: mine ? 'You' : c.author.name,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: mine ? AppColors.accentForeground : null,
+                      color: mine ? V1Colors.accentForeground : null,
                     ),
                   ),
                   TextSpan(
                     text: '  $label',
                     style: const TextStyle(
-                      color: AppColors.mutedForeground,
+                      color: V1Colors.mutedForeground,
                       fontSize: 12,
                     ),
                   ),
@@ -612,7 +606,7 @@ class _Bubble extends StatelessWidget {
               c.body,
               style: TextStyle(
                 fontSize: 15,
-                color: mine ? AppColors.accentForeground : AppColors.foreground,
+                color: mine ? V1Colors.accentForeground : V1Colors.foreground,
               ),
             ),
           ],

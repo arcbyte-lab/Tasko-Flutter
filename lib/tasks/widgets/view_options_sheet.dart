@@ -183,7 +183,7 @@ class _Choice extends StatelessWidget {
     selected: selected,
     button: true,
     child: Material(
-      color: selected ? AppColors.primary : AppColors.secondary,
+      color: selected ? V1Colors.primary : V1Colors.secondary,
       borderRadius: BorderRadius.circular(6),
       child: InkWell(
         onTap: onTap,
@@ -195,7 +195,7 @@ class _Choice extends StatelessWidget {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,
-              color: selected ? Colors.white : AppColors.secondaryForeground,
+              color: selected ? Colors.white : V1Colors.secondaryForeground,
             ),
           ),
         ),
@@ -231,9 +231,7 @@ class _Direction extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
-                color: on
-                    ? AppColors.foreground
-                    : AppColors.secondaryForeground,
+                color: on ? V1Colors.foreground : V1Colors.secondaryForeground,
               ),
             ),
           ),
@@ -244,7 +242,7 @@ class _Direction extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
-        color: AppColors.secondary,
+        color: V1Colors.secondary,
         borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
@@ -273,11 +271,11 @@ class _Filter<T> extends StatelessWidget {
   // Menu values are indexes: a null value ("any") would count as a cancel.
   Widget build(BuildContext context) => PopupMenuButton<int>(
     tooltip: label,
-    color: AppColors.background,
+    color: V1Colors.background,
     position: PopupMenuPosition.under,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(6),
-      side: const BorderSide(color: AppColors.border),
+      side: const BorderSide(color: V1Colors.border),
     ),
     onSelected: (i) => onSelected(options.keys.elementAt(i)),
     itemBuilder: (_) => [
@@ -287,7 +285,7 @@ class _Filter<T> extends StatelessWidget {
     child: Container(
       height: 44,
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.border)),
+        border: Border(bottom: BorderSide(color: V1Colors.border)),
       ),
       child: Row(
         children: [
@@ -296,14 +294,14 @@ class _Filter<T> extends StatelessWidget {
             value,
             style: const TextStyle(
               fontSize: 15,
-              color: AppColors.mutedForeground,
+              color: V1Colors.mutedForeground,
             ),
           ),
           const SizedBox(width: 4),
           const Icon(
             Icons.expand_more,
             size: 20,
-            color: AppColors.mutedForeground,
+            color: V1Colors.mutedForeground,
           ),
         ],
       ),

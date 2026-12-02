@@ -77,7 +77,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 12),
                   Text(
                     _error!,
-                    style: const TextStyle(color: AppColors.destructive),
+                    style: const TextStyle(color: V1Colors.destructive),
                   ),
                 ],
                 const SizedBox(height: 24),

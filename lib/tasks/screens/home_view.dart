@@ -284,13 +284,13 @@ class HomeView extends StatelessWidget {
                 // grey (hifi H12, radius 16).
                 Expanded(
                   child: ColoredBox(
-                    color: AppColors.muted,
+                    color: V1Colors.muted,
                     child: ClipRRect(
                       borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(16),
                       ),
                       child: ColoredBox(
-                        color: AppColors.background,
+                        color: V1Colors.background,
                         // Scrolling a list up folds the month to a week.
                         child: NotificationListener<ScrollUpdateNotification>(
                           onNotification: (n) {
@@ -508,7 +508,7 @@ class _TopBar extends StatelessWidget {
                                 width: 9,
                                 height: 9,
                                 decoration: BoxDecoration(
-                                  color: AppColors.destructive,
+                                  color: V1Colors.destructive,
                                   shape: BoxShape.circle,
                                   border: Border.all(
                                     color: Colors.white,
@@ -574,10 +574,10 @@ class _AccountMenu extends StatelessWidget {
     return PopupMenuButton<VoidCallback>(
       tooltip: 'Account',
       position: PopupMenuPosition.under,
-      color: AppColors.background,
+      color: V1Colors.background,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(6),
-        side: const BorderSide(color: AppColors.border),
+        side: const BorderSide(color: V1Colors.border),
       ),
       onSelected: (action) => action(),
       itemBuilder: (_) => [
@@ -590,7 +590,7 @@ class _AccountMenu extends StatelessWidget {
                 user.name,
                 style: const TextStyle(
                   fontSize: 15,
-                  color: AppColors.foreground,
+                  color: V1Colors.foreground,
                 ),
               ),
               if (user.email != null)
@@ -598,7 +598,7 @@ class _AccountMenu extends StatelessWidget {
                   user.email!,
                   style: const TextStyle(
                     fontSize: 12,
-                    color: AppColors.mutedForeground,
+                    color: V1Colors.mutedForeground,
                   ),
                 ),
             ],
@@ -608,24 +608,24 @@ class _AccountMenu extends StatelessWidget {
         if (onMyActivity != null)
           PopupMenuItem(
             value: onMyActivity,
-            child: item(Icons.history, 'my activity', AppColors.foreground),
+            child: item(Icons.history, 'my activity', V1Colors.foreground),
           ),
         PopupMenuItem(
           value: onAccountSettings,
           child: item(
             Icons.settings_outlined,
             'account settings',
-            AppColors.foreground,
+            V1Colors.foreground,
           ),
         ),
         PopupMenuItem(
           value: onLogOut,
-          child: item(Icons.logout, 'log out', AppColors.destructive),
+          child: item(Icons.logout, 'log out', V1Colors.destructive),
         ),
       ],
       child: CircleAvatar(
         radius: 10,
-        backgroundColor: AppColors.primary,
+        backgroundColor: V1Colors.primary,
         child: Text(
           user.name.isEmpty ? '?' : user.name[0].toUpperCase(),
           style: const TextStyle(
@@ -701,7 +701,7 @@ class _Toolbar extends StatelessWidget {
             tooltip: 'View options',
             icon: Icon(
               Icons.tune,
-              color: customised ? AppColors.primary : muted,
+              color: customised ? V1Colors.primary : muted,
             ),
           ),
         ],
@@ -735,18 +735,15 @@ class _SearchField extends StatelessWidget {
         decoration: InputDecoration(
           isDense: true,
           hintText: 'search tasks',
-          hintStyle: const TextStyle(color: AppColors.placeholder),
-          prefixIcon: const Icon(
-            Icons.search,
-            color: AppColors.mutedForeground,
-          ),
+          hintStyle: const TextStyle(color: V1Colors.placeholder),
+          prefixIcon: const Icon(Icons.search, color: V1Colors.mutedForeground),
           suffixIcon: IconButton(
             onPressed: onClose,
             tooltip: 'Close search',
-            icon: const Icon(Icons.close, color: AppColors.mutedForeground),
+            icon: const Icon(Icons.close, color: V1Colors.mutedForeground),
           ),
-          enabledBorder: border(AppColors.border, 1),
-          focusedBorder: border(AppColors.primary, 2),
+          enabledBorder: border(V1Colors.border, 1),
+          focusedBorder: border(V1Colors.primary, 2),
         ),
       ),
     );
@@ -761,7 +758,7 @@ class _DayChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: AppColors.primary,
+    color: V1Colors.primary,
     borderRadius: BorderRadius.circular(6),
     child: InkWell(
       onTap: onClear,
@@ -813,7 +810,7 @@ class _GroupHeader extends StatelessWidget {
     child: Text(
       label,
       style: groupLabelStyle(
-        color: alert ? AppColors.destructive : AppPalette.of(context).muted,
+        color: alert ? V1Colors.destructive : AppPalette.of(context).muted,
       ),
     ),
   );

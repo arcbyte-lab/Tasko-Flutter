@@ -23,7 +23,7 @@ void main() {
     final api = FakeTasksApi(today: now);
     await tester.pumpWidget(
       MaterialApp(
-        theme: appTheme,
+        theme: v1Theme,
         home: RepositoryProvider<TasksApi>.value(
           value: api,
           child: BlocProvider(
@@ -153,7 +153,7 @@ void main() {
       VoidCallback onMore,
     ) => tester.pumpWidget(
       MaterialApp(
-        theme: appTheme,
+        theme: v1Theme,
         home: ActivityView(
           scope: const TabLog(FakeTasksApi.tech),
           state: state,
