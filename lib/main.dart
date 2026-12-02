@@ -16,14 +16,16 @@ import 'tasks/tasks_api.dart';
 
 final _navigator = GlobalKey<NavigatorState>();
 
-void main() {
+Future<void> main() async {
   PlatformDispatcher.instance.onError = (error, stack) {
     debugPrint('$error\n$stack');
     return toastError(_navigator.currentState?.overlay, error);
   };
-  runApp(
-    BlocProvider(create: (_) => AppearanceCubit(), child: const TaskoApp()),
-  );
+  WidgetsFlutterBinding.ensureInitialized();
+  // Read before the first frame, so a stored Light doesn't flash Dark.
+  final appearance = AppearanceCubit();
+  await appearance.load();
+  runApp(BlocProvider.value(value: appearance, child: const TaskoApp()));
 }
 
 /// Shows an error no screen handled, so nothing fails silently: the
