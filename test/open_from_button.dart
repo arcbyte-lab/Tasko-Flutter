@@ -14,7 +14,7 @@ Future<void> openFromButton(
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      theme: v1Theme,
+      theme: darkTheme,
       home: Builder(
         builder: (context) => Scaffold(
           body: TextButton(

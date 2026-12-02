@@ -31,7 +31,7 @@ void main() {
     await seed?.call(api);
     await tester.pumpWidget(
       MaterialApp(
-        theme: v1Theme,
+        theme: darkTheme,
         home: RepositoryProvider<TasksApi>.value(
           value: api,
           child: BlocProvider(
@@ -309,7 +309,7 @@ void main() {
     await tester.tap(find.text('pick a date'));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Due 12'));
-    await tester.tap(button('done').last);
+    await tester.tap(button('Done').last);
     await tester.pumpAndSettle();
     // keeps the current due time
     expect(find.text('Oct 12, 00:00'), findsOneWidget);

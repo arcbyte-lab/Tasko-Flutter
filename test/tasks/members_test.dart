@@ -66,7 +66,7 @@ void main() {
       final project = (await api.myTabs()).firstWhere((t) => t.name == tab);
       await tester.pumpWidget(
         MaterialApp(
-          theme: v1Theme,
+          theme: darkTheme,
           home: RepositoryProvider<TasksApi>.value(
             value: api,
             child: Builder(
@@ -97,7 +97,7 @@ void main() {
       expect(inPicker('Budi'), findsNothing); // already a member
       await tester.tap(inPicker('Gita'));
       await tester.pump();
-      await tester.tap(find.text('done'));
+      await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
 
       expect(find.text('Gita'), findsOneWidget);

@@ -6,15 +6,15 @@ import 'package:tasko/tasks/tasks_api.dart';
 
 import '../open_from_button.dart';
 
+/// The v2 create sheet (B43): the icon row opens each picker; a line above
+/// it says what is picked so far.
 void main() {
   final now = DateTime(2026, 10, 7, 10);
 
-  // What the sheet returned on done; null on cancel.
+  // What the sheet returned on Done; null on cancel.
   Task? created;
 
-  // Opens the create sheet as home did before the rails went (B32); the
-  // create ring brings it back on home in B39. "my tasks" starts in private
-  // and lets the user pick the tab (decision 0017).
+  // "my tasks" starts in private and lets the user pick the tab (0017).
   Future<void> openSheet(WidgetTester tester, String tab) async {
     created = null;
     final api = FakeTasksApi(today: now);
@@ -33,119 +33,133 @@ void main() {
     );
   }
 
-  testWidgets('a team task: pick priority, date and assignee, then done', (
+  Finder title() => find.descendant(
+    of: find.byType(CreateTaskForm),
+    matching: find.byType(TextField),
+  );
+
+  /// The sheet's own Done, or a picker's on top of it.
+  Finder done() => find.widgetWithText(TextButton, 'Done').last;
+
+  Future<void> pick(WidgetTester tester, String icon) async {
+    await tester.tap(find.byTooltip(icon));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a team task: pick priority, date and assignee, then Done', (
     tester,
   ) async {
     await openSheet(tester, 'tasko-web');
-    for (final chip in ['due date', 'medium', 'me', 'no proof']) {
-      expect(find.text(chip), findsOneWidget);
+    expect(find.text('tasko-web'), findsOneWidget);
+    expect(find.byIcon(Icons.expand_more), findsNothing);
+    for (final icon in ['Due date', 'Priority', 'Assignee', 'Proof']) {
+      expect(find.byTooltip(icon), findsOneWidget);
     }
-    expect(find.textContaining('▾'), findsNothing); // no tab chip here
-    final done = find.widgetWithText(FilledButton, 'done');
-    expect(tester.widget<FilledButton>(done).onPressed, isNull);
+    expect(find.byTooltip('Repeat'), findsNothing, reason: 'a project');
+    expect(find.text('Medium · Me'), findsOneWidget);
+    expect(tester.widget<TextButton>(done()).onPressed, isNull);
 
-    await tester.enterText(find.byType(TextField).first, 'Prepare demo');
+    await tester.enterText(title().first, 'Prepare demo');
 
-    await tester.tap(find.text('medium'));
+    await pick(tester, 'Priority');
+    expect(find.text('PRIORITY'), findsOneWidget);
+    await tester.tap(find.text('High'));
+    await tester.tap(done());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('high'));
-    await tester.tap(find.widgetWithText(FilledButton, 'done').last);
-    await tester.pumpAndSettle();
-    expect(find.text('high'), findsOneWidget);
+    expect(find.text('High · Me'), findsOneWidget);
 
-    await tester.tap(find.text('due date'));
-    await tester.pumpAndSettle();
+    await pick(tester, 'Due date');
     await tester.tap(find.bySemanticsLabel('Due 9'));
-    await tester.tap(find.widgetWithText(FilledButton, 'done').last);
+    await tester.tap(done());
     await tester.pumpAndSettle();
-    expect(find.text('Oct 9, 09:00'), findsOneWidget);
+    expect(find.text('Oct 9, 09:00 · High · Me'), findsOneWidget);
 
-    await tester.tap(find.text('me'));
-    await tester.pumpAndSettle();
+    await pick(tester, 'Assignee');
     await tester.enterText(find.byType(TextField).last, 'an');
     await tester.pumpAndSettle();
     expect(find.text('Budi'), findsNothing);
     await tester.tap(find.text('Ana'));
-    await tester.tap(find.widgetWithText(FilledButton, 'done').last);
+    await tester.tap(done());
     await tester.pumpAndSettle();
-    expect(find.text('Ana'), findsOneWidget);
+    expect(find.text('Oct 9, 09:00 · High · Ana'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'done'));
+    await tester.tap(done());
     await tester.pumpAndSettle();
-    expect(find.text('new task'), findsNothing);
+    expect(find.byType(CreateTaskForm), findsNothing);
     expect(created?.name, 'Prepare demo');
     expect(created?.priority, Priority.high);
   });
 
-  testWidgets('cancel in a picker keeps the old value', (tester) async {
+  testWidgets('Cancel in a picker keeps the old value', (tester) async {
     await openSheet(tester, 'tasko-web');
-    await tester.tap(find.text('medium'));
+    await pick(tester, 'Priority');
+    await tester.tap(find.text('Urgent'));
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('urgent'));
-    await tester.tap(find.text('cancel'));
-    await tester.pumpAndSettle();
-    expect(find.text('medium'), findsOneWidget);
+    expect(find.text('Medium · Me'), findsOneWidget);
   });
 
-  testWidgets('the proof chip shows the undecided-action message', (
-    tester,
-  ) async {
+  testWidgets('proof says it comes with phase 4 (0030)', (tester) async {
     await openSheet(tester, 'tasko-web');
-    await tester.tap(find.text('no proof'));
+    await tester.tap(find.byTooltip('Proof'));
     await tester.pump();
-    expect(find.text('action: choose proof type'), findsOneWidget);
+    expect(find.text('Proof types come with phase 4'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
-    expect(find.text('action: choose proof type'), findsNothing);
   });
 
-  testWidgets('from my tasks: pick the tab, then create there (0017)', (
+  testWidgets('from my tasks: pick where, then create there (0017)', (
     tester,
   ) async {
     await openSheet(tester, 'my tasks');
-    expect(find.text('private ▾'), findsOneWidget);
-    expect(find.text('me'), findsNothing);
+    expect(find.text('Private'), findsOneWidget);
+    expect(find.byTooltip('Assignee'), findsNothing);
 
-    await tester.tap(find.text('private ▾'));
+    await tester.tap(find.byIcon(Icons.expand_more));
     await tester.pumpAndSettle();
     expect(find.text('CREATE IN'), findsOneWidget);
     await tester.tap(find.text('tasko-web').last);
-    await tester.tap(find.widgetWithText(FilledButton, 'done').last);
+    await tester.tap(done());
     await tester.pumpAndSettle();
-    expect(find.text('tasko-web ▾'), findsOneWidget);
-    expect(find.text('me'), findsOneWidget);
-    expect(find.text('no proof'), findsOneWidget);
+    expect(find.text('tasko-web'), findsOneWidget);
+    expect(find.byTooltip('Assignee'), findsOneWidget);
+    expect(find.byTooltip('Proof'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField).first, 'Prepare demo');
+    await tester.enterText(title().first, 'Prepare demo');
     await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'done'));
+    await tester.tap(done());
     await tester.pumpAndSettle();
-    expect(find.text('new task'), findsNothing);
+    expect(find.byType(CreateTaskForm), findsNothing);
     expect(created?.name, 'Prepare demo');
   });
 
-  testWidgets('back to private drops the assignee chip', (tester) async {
+  testWidgets('back to private drops the assignee and proof', (tester) async {
     await openSheet(tester, 'my tasks');
-    await tester.tap(find.text('private ▾'));
+    await tester.tap(find.byIcon(Icons.expand_more));
     await tester.pumpAndSettle();
     await tester.tap(find.text('tech').last);
-    await tester.tap(find.widgetWithText(FilledButton, 'done').last);
+    await tester.tap(done());
     await tester.pumpAndSettle();
-    expect(find.text('me'), findsOneWidget);
+    expect(find.byTooltip('Assignee'), findsOneWidget);
+    expect(find.byTooltip('Repeat'), findsOneWidget, reason: 'a lead of tech');
 
-    await tester.tap(find.text('tech ▾'));
+    await tester.tap(find.byIcon(Icons.expand_more));
     await tester.pumpAndSettle();
     await tester.tap(find.text('private').last);
-    await tester.tap(find.widgetWithText(FilledButton, 'done').last);
+    await tester.tap(done());
     await tester.pumpAndSettle();
-    expect(find.text('me'), findsNothing);
-    expect(find.text('no proof'), findsNothing);
+    expect(find.byTooltip('Assignee'), findsNothing);
+    expect(find.byTooltip('Proof'), findsNothing);
+    expect(find.byTooltip('Repeat'), findsNothing);
   });
 
-  testWidgets('a personal task has only due date and priority', (tester) async {
+  testWidgets('Private has only the calendar and the flag', (tester) async {
     await openSheet(tester, 'private');
-    expect(find.text('due date'), findsOneWidget);
-    expect(find.text('medium'), findsOneWidget);
-    expect(find.text('me'), findsNothing);
-    expect(find.text('no proof'), findsNothing);
+    expect(find.text('Private'), findsOneWidget);
+    expect(find.byTooltip('Due date'), findsOneWidget);
+    expect(find.byTooltip('Priority'), findsOneWidget);
+    expect(find.byTooltip('Repeat'), findsNothing);
+    expect(find.byTooltip('Assignee'), findsNothing);
+    expect(find.byTooltip('Proof'), findsNothing);
+    expect(find.text('Medium'), findsOneWidget);
   });
 }

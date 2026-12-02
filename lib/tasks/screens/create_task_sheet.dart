@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/toast.dart';
 import '../create_task_cubit.dart';
 import '../models.dart';
 import '../task_rules.dart';
 import '../tasks_api.dart';
 import '../widgets/pickers.dart';
-import '../widgets/task_row.dart';
+import '../widgets/task_badges.dart';
 import 'repeat_screen.dart';
 
 /// Opens the create sheet for [tab]. Resolves to the new task, or null when
@@ -26,7 +26,7 @@ Future<Task?> showCreateTaskSheet(
   // Keeps a tall sheet (keyboard up) clear of the status bar.
   useSafeArea: true,
   showDragHandle: true,
-  backgroundColor: V1Colors.background,
+  backgroundColor: sheetFill(context),
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
   ),
@@ -93,8 +93,8 @@ class _CreateTaskPanel extends StatelessWidget {
           );
           if (v != null) cubit.setRepeat(v.$1);
         },
-        // Proof types are not decided yet (arcbyte lofi ticket T12).
-        onProof: () => showToast(context, 'action: choose proof type'),
+        // The proof rule is saved from A29 on (phase 4, decision 0030).
+        onProof: () => showToast(context, 'Proof types come with phase 4'),
         onDone: () async {
           final task = await cubit.submit();
           if (task != null && context.mounted) Navigator.pop(context, task);
@@ -104,8 +104,11 @@ class _CreateTaskPanel extends StatelessWidget {
   }
 }
 
-/// Title, note, the chips, and "done". Personal tasks get only the due date
-/// and priority chips; a division lead also gets repeat (decision 0012).
+/// The v2 create sheet (B43, frames `home ! create-task-sheet ! private /
+/// division / project`): where it goes, the title and note, what is picked
+/// so far, then the icon row and Done. Private gets the calendar and flag
+/// only; a team task adds the assignee and proof; a division lead also gets
+/// repeat (0012). Until phase 6 (B56) repeat sets the rule on the task.
 class CreateTaskForm extends StatelessWidget {
   const CreateTaskForm({
     super.key,
@@ -129,7 +132,7 @@ class CreateTaskForm extends StatelessWidget {
   final bool isTeam;
   final bool canRepeat;
 
-  /// Picks the tab; null hides the tab chip (any tab but "my tasks").
+  /// Picks the tab; null shows where it goes without a picker.
   final VoidCallback? onTab;
   final ValueChanged<String> onName;
   final ValueChanged<String> onNote;
@@ -142,122 +145,142 @@ class CreateTaskForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final due = state.dueDate;
     final assignee = state.assignee;
     final isMe = assignee != null && assignee == state.members.firstOrNull;
-    const placeholder = TextStyle(color: V1Colors.placeholder);
+    final place = state.tab.kind == TabKind.private
+        ? 'Private'
+        : state.tab.name;
+    // What is picked so far: the frame's icons carry no text.
+    final picked = [
+      if (due != null)
+        '${shortDate(due, today)}, ${formatTime(TimeOfDay.fromDateTime(due))}',
+      if (state.repeat case final r?) repeatSummary(r, today),
+      PriorityBadge.label(state.priority),
+      if (isTeam && assignee != null) isMe ? 'Me' : assignee.user.name,
+    ].join(' · ');
+
+    Widget icon(
+      IconData i,
+      String tooltip,
+      VoidCallback? onTap, {
+      bool set = false,
+    }) => IconButton(
+      tooltip: tooltip,
+      onPressed: onTap,
+      icon: Icon(i, size: 22, color: set ? c.actionPrimary : c.iconDefault),
+    );
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        20,
+        15,
         0,
-        20,
-        16 + MediaQuery.viewInsetsOf(context).bottom,
+        15,
+        8 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            TextField(
-              autofocus: true,
-              onChanged: onName,
-              textInputAction: TextInputAction.next,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-                color: V1Colors.foreground,
-              ),
-              decoration: InputDecoration.collapsed(
-                hintText: 'new task',
-                hintStyle: placeholder,
+            InkWell(
+              onTap: onTab,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      place,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, color: c.actionPrimary),
+                    ),
+                  ),
+                  if (onTab != null)
+                    Icon(
+                      Icons.expand_more,
+                      size: 20,
+                      color: c.actionPrimary,
+                      semanticLabel: 'Choose where',
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: 8),
             TextField(
+              autofocus: true,
+              onChanged: onName,
+              textInputAction: TextInputAction.next,
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w500,
+                color: c.textStrong,
+              ),
+              decoration: InputDecoration.collapsed(
+                hintText: 'New task',
+                hintStyle: TextStyle(color: c.textMuted),
+              ),
+            ),
+            const SizedBox(height: 4),
+            TextField(
               onChanged: onNote,
               minLines: 1,
               maxLines: 4,
-              style: const TextStyle(
-                fontSize: 15,
-                color: V1Colors.mutedForeground,
-              ),
-              decoration: const InputDecoration.collapsed(
-                hintText: 'add note',
-                hintStyle: TextStyle(color: V1Colors.mutedForeground),
+              style: TextStyle(fontSize: 15, color: c.textDefault),
+              decoration: InputDecoration.collapsed(
+                hintText: 'Add note',
+                hintStyle: TextStyle(color: c.textMuted),
               ),
             ),
-            const SizedBox(height: 32),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (onTab != null)
-                  SheetChip(
-                    icon: Icons.folder_outlined,
-                    label: '${state.tab.name} ▾',
-                    onTap: onTab,
-                  ),
-                SheetChip(
-                  icon: Icons.calendar_today_outlined,
-                  label: due == null
-                      ? 'due date'
-                      : '${shortDate(due, today)}, '
-                            '${formatTime(TimeOfDay.fromDateTime(due))}',
-                  onTap: onDueDate,
-                ),
-                if (canRepeat)
-                  SheetChip(
-                    icon: Icons.repeat,
-                    label: state.repeat == null
-                        ? 'repeat'
-                        : repeatSummary(state.repeat!, today),
-                    onTap: onRepeat,
-                  ),
-                SheetChip(
-                  icon: Icons.flag_outlined,
-                  iconColor: TaskRow.priorityColor(state.priority),
-                  label: state.priority.name,
-                  onTap: onPriority,
-                ),
-                if (isTeam) ...[
-                  SheetChip(
-                    icon: Icons.person_outline,
-                    label: isMe ? 'me' : (assignee?.user.name ?? 'assignee'),
-                    onTap: state.members.isEmpty ? null : onAssignee,
-                  ),
-                  SheetChip(
-                    icon: Icons.attach_file,
-                    label: 'no proof',
-                    onTap: onProof,
-                  ),
-                ],
-              ],
-            ),
+            const SizedBox(height: 12),
+            Text(picked, style: TextStyle(fontSize: 12, color: c.textMuted)),
             if (state.missingDue) ...[
-              const SizedBox(height: 8),
-              const Text(
+              const SizedBox(height: 4),
+              Text(
                 'a repeating task needs a due date',
-                style: TextStyle(fontSize: 12, color: V1Colors.destructive),
+                style: TextStyle(fontSize: 12, color: c.tintRedText),
               ),
             ],
-            const SizedBox(height: 24),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton(
-                onPressed: state.canSubmit ? onDone : null,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 36),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                icon(
+                  Icons.calendar_today_outlined,
+                  'Due date',
+                  onDueDate,
+                  set: due != null,
+                ),
+                if (canRepeat)
+                  icon(
+                    Icons.repeat,
+                    'Repeat',
+                    onRepeat,
+                    set: state.repeat != null,
                   ),
-                  textStyle: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
+                icon(Icons.flag_outlined, 'Priority', onPriority, set: true),
+                if (isTeam) ...[
+                  icon(
+                    Icons.person_outline,
+                    'Assignee',
+                    state.members.isEmpty ? null : onAssignee,
+                    set: assignee != null,
+                  ),
+                  icon(Icons.attach_file, 'Proof', onProof),
+                ],
+                const Spacer(),
+                TextButton(
+                  onPressed: state.canSubmit ? onDone : null,
+                  child: Text(
+                    'Done',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: state.canSubmit ? c.actionPrimary : c.textDisabled,
+                    ),
                   ),
                 ),
-                child: const Text('done'),
-              ),
+              ],
             ),
           ],
         ),
@@ -266,47 +289,50 @@ class CreateTaskForm extends StatelessWidget {
   }
 }
 
-/// H1 chip: #F3F4F6, radius 6, no border, 13 medium. Shared by the create
-/// sheets.
+/// A rounded chip with an icon and a label. The new-project sheet's, until
+/// phase 5 (B53) restyles it.
 class SheetChip extends StatelessWidget {
   const SheetChip({
     super.key,
     required this.icon,
     required this.label,
     required this.onTap,
-    this.iconColor = V1Colors.mutedForeground,
+    this.iconColor,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
-  final Color iconColor;
+  final Color? iconColor;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: V1Colors.secondary,
-    borderRadius: BorderRadius.circular(6),
-    child: InkWell(
-      onTap: onTap,
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Material(
+      color: c.surfaceRaised,
       borderRadius: BorderRadius.circular(6),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: iconColor),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: V1Colors.secondaryForeground,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: iconColor ?? c.textMuted),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: c.textDefault,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

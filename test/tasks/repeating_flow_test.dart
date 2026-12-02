@@ -32,7 +32,7 @@ void main() {
     final members = await api.membersOf(tech);
     await tester.pumpWidget(
       MaterialApp(
-        theme: v1Theme,
+        theme: darkTheme,
         home: RepositoryProvider<TasksApi>.value(
           value: api,
           child: Builder(
@@ -252,13 +252,13 @@ void main() {
           showCreateTaskSheet(context, api: api, tab: tech, today: now),
     );
     await tester.enterText(find.byType(TextField).first, 'Backup check');
-    await tester.tap(find.text('repeat'));
+    await tester.tap(find.byTooltip('Repeat'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'done'));
     await tester.pumpAndSettle();
     expect(find.textContaining('every week on'), findsOneWidget);
     expect(find.text('a repeating task needs a due date'), findsOneWidget);
-    final done = find.widgetWithText(FilledButton, 'done');
-    expect(tester.widget<FilledButton>(done).onPressed, isNull);
+    final done = find.widgetWithText(TextButton, 'Done');
+    expect(tester.widget<TextButton>(done).onPressed, isNull);
   });
 }

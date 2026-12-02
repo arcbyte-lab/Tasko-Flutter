@@ -20,7 +20,7 @@ void main() {
     final api = FakeTasksApi(today: now);
     await tester.pumpWidget(
       MaterialApp(
-        theme: v1Theme,
+        theme: darkTheme,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
             padding: EdgeInsets.only(top: statusBar, bottom: 20),
