@@ -25,7 +25,7 @@ void main() {
             theme: lightTheme,
             darkTheme: darkTheme,
             themeMode: mode,
-            home: const Scaffold(body: AccountTab()),
+            home: Scaffold(body: AccountTab(onLogOut: () {})),
           ),
         ),
       ),

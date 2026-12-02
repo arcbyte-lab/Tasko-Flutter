@@ -30,10 +30,10 @@ class _AppShellState extends State<AppShell> {
     final user = context.select((HomeCubit c) => c.state.user);
     return Scaffold(
       body: switch (_tab) {
-        NavTab.home => HomePanel(onLogOut: widget.onLogOut),
+        NavTab.home => const HomePanel(),
         NavTab.discussion => const DiscussionTab(),
         NavTab.media => const MediaTab(),
-        NavTab.account => const AccountTab(),
+        NavTab.account => AccountTab(onLogOut: widget.onLogOut),
         // Built in its own phase: Recurring (6).
         final tab => _NotYet(tab),
       },

@@ -2,14 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/core/theme/app_theme.dart';
-import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/models.dart';
-import 'package:tasko/tasks/screens/home_panel.dart';
+import 'package:tasko/tasks/screens/repeating_screen.dart';
+import 'package:tasko/tasks/screens/series_screen.dart';
 import 'package:tasko/tasks/screens/create_task_sheet.dart';
 import 'package:tasko/tasks/tasks_api.dart';
 
 import '../open_from_button.dart';
-import 'package:tasko/tasks/widgets/tab_strip.dart';
 
 /// The repeating view (arcbyte decision 0012). Mira is tech's supervisor
 /// in the fake, so she leads it.
@@ -17,6 +16,8 @@ void main() {
   final now = DateTime(2026, 10, 7, 10);
   late FakeTasksApi api;
 
+  /// The repeating view for tech, opened from a button: v2 home has no
+  /// entry to it (B41); the Recurring tab replaces it in phase 6.
   Future<void> home(
     WidgetTester tester, {
     Future<void> Function(FakeTasksApi api)? seed,
@@ -26,30 +27,47 @@ void main() {
     addTearDown(tester.view.reset);
     api = FakeTasksApi(today: now);
     await seed?.call(api);
+    // with the viewer's role on it, as home has it
+    final tech = (await api.myTabs()).firstWhere((t) => t.name == 'tech');
+    final members = await api.membersOf(tech);
     await tester.pumpWidget(
       MaterialApp(
         theme: v1Theme,
         home: RepositoryProvider<TasksApi>.value(
           value: api,
-          child: BlocProvider(
-            create: (_) => HomeCubit(api, now: () => now)..load(),
-            child: HomePanel(onLogOut: () {}),
+          child: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => openRepeating(
+                  context,
+                  tab: tech,
+                  members: members,
+                  today: now,
+                  onNew: (context) => showCreateTaskSheet(
+                    context,
+                    api: api,
+                    tab: tech,
+                    today: now,
+                  ),
+                  onOpen: (context, series) => openSeries(
+                    context,
+                    api: api,
+                    series: series,
+                    members: members,
+                    today: now,
+                  ),
+                ),
+                child: const Text('open repeating'),
+              ),
+            ),
           ),
         ),
       ),
     );
-    await tester.pumpAndSettle();
   }
 
-  Future<void> tab(WidgetTester tester, String name) async {
-    // the tab bar's, not a row's scope text
-    final tab = find.descendant(
-      of: find.byType(TabStrip),
-      matching: find.text(name),
-    );
-    await tester.ensureVisible(tab);
-    await tester.pumpAndSettle();
-    await tester.tap(tab);
+  Future<void> openView(WidgetTester tester) async {
+    await tester.tap(find.text('open repeating'));
     await tester.pumpAndSettle();
   }
 
@@ -67,21 +85,9 @@ void main() {
     );
   }
 
-  final repeating = find.byTooltip('Repeating');
-
-  testWidgets('only a division lead sees the repeat icon', (tester) async {
-    await home(tester);
-    await tab(tester, 'tech');
-    expect(repeating, findsOneWidget);
-    await tab(tester, 'tasko-web');
-    expect(repeating, findsNothing, reason: 'a project tab');
-  });
-
   testWidgets('an empty division says how to start', (tester) async {
     await home(tester);
-    await tab(tester, 'tech');
-    await tester.tap(repeating);
-    await tester.pumpAndSettle();
+    await openView(tester);
     expect(find.text('tech repeating'), findsOneWidget);
     expect(find.text('no repeating tasks yet'), findsOneWidget);
   });
@@ -100,9 +106,7 @@ void main() {
         await api.setStatus(late, TaskStatus.done);
       },
     );
-    await tab(tester, 'tech');
-    await tester.tap(repeating);
-    await tester.pumpAndSettle();
+    await openView(tester);
 
     expect(find.text('Expense report'), findsOneWidget);
     expect(
@@ -121,9 +125,7 @@ void main() {
 
   /// Home → tech → the repeating view → [series]'s history.
   Future<void> history(WidgetTester tester, String series) async {
-    await tab(tester, 'tech');
-    await tester.tap(repeating);
-    await tester.pumpAndSettle();
+    await openView(tester);
     await tester.tap(find.text(series).last);
     await tester.pumpAndSettle();
   }

@@ -5,153 +5,68 @@ import '../../core/toast.dart';
 import '../../notifications/notifications_screen.dart';
 import '../home_cubit.dart';
 import '../models.dart';
-import '../widgets/view_options_sheet.dart';
-import '../task_rules.dart';
 import '../tasks_api.dart';
-import 'activity_screen.dart';
 import 'create_task_sheet.dart';
 import 'home_view.dart';
-import 'members_screen.dart';
-import 'repeating_screen.dart';
-import 'series_screen.dart';
 import 'task_detail_sheet.dart';
 
-/// Connects [HomeView] to [HomeCubit] and shows its snackbars.
+/// Connects [HomeView] to [HomeCubit].
 class HomePanel extends StatelessWidget {
-  const HomePanel({super.key, required this.onLogOut});
-
-  final VoidCallback onLogOut;
+  const HomePanel({super.key});
 
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<HomeCubit>();
     return BlocBuilder<HomeCubit, HomeState>(
-      builder: (context, state) {
-        final view = HomeView(
-          state: state,
-          onSelectTab: cubit.selectTab,
-          onDayTap: cubit.selectDay,
-          onClearDay: cubit.clearDay,
-          onMonthChange: cubit.changeMonth,
-          onWeekChange: cubit.changeWeek,
-          onToday: cubit.goToToday,
-          onOpenMonth: cubit.openMonth,
-          onFoldToWeek: cubit.foldToWeek,
-          onToggleCompleted: cubit.toggleCompleted,
-          onToggleCalendar: cubit.toggleCalendar,
-          // No account screen exists yet (arcbyte lofi T12 pattern).
-          onAccountSettings: () =>
-              showToast(context, 'action: account settings'),
-          onLogOut: onLogOut,
-          onStartSearch: cubit.startSearch,
-          onMembers: state.activeTab?.kind == TabKind.project
-              ? () async {
-                  await openMembers(
-                    context,
-                    tab: state.activeTab!,
-                    meId: state.user!.id,
-                  );
-                  // Joined, left or re-roled: the tabs and roles may differ.
-                  await cubit.reloadTabs();
-                }
-              : null,
-          onRepeating: canManageRepeats(state.activeTab ?? TaskTab.private)
-              ? () async {
-                  // Pushed routes sit above the provider: hand the api down.
-                  final api = context.read<TasksApi>();
-                  await openRepeating(
-                    context,
-                    tab: state.activeTab!,
-                    members: state.members,
-                    today: state.today,
-                    onNew: (context) => showCreateTaskSheet(
-                      context,
-                      api: api,
-                      tab: state.activeTab!,
-                      today: state.today,
-                    ),
-                    onOpen: (context, series) => openSeries(
-                      context,
-                      api: api,
-                      series: series,
-                      members: state.members,
-                      today: state.today,
-                    ),
-                  );
-                  await cubit.reload();
-                }
-              : null,
-          onActivity: switch (state.activeTab) {
-            final tab? when canViewDivisionLog(tab) || canViewProjectLog(tab) =>
-              () => openActivity(
-                context,
-                api: context.read<TasksApi>(),
-                scope: TabLog(tab),
-                today: state.today,
-              ),
-            _ => null,
-          },
-          onMyActivity: () => openActivity(
+      builder: (context, state) => HomeView(
+        state: state,
+        onSelectTab: cubit.selectTab,
+        onDayTap: cubit.selectDay,
+        onClearDay: cubit.clearDay,
+        onMonthChange: cubit.changeMonth,
+        onWeekChange: cubit.changeWeek,
+        onToday: cubit.goToToday,
+        onOpenMonth: cubit.openMonth,
+        onFoldToWeek: cubit.foldToWeek,
+        onToggleCompleted: cubit.toggleCompleted,
+        onSearch: (q) => q.isEmpty ? cubit.stopSearch() : cubit.search(q),
+        onRetry: cubit.load,
+        // ponytail: B42 builds My Workbench; B39 turns create into its menu.
+        onOpenWorkbench: () => showToast(context, 'My Workbench comes next'),
+        onCreate: () async {
+          final api = context.read<TasksApi>();
+          final places = [
+            for (final t in state.tabs)
+              if (t.kind != TabKind.myTasks && t.kind != TabKind.allTasks) t,
+          ];
+          final active = state.activeTab;
+          await showCreateTaskSheet(
+            context,
+            api: api,
+            tab: active != null && places.contains(active)
+                ? active
+                : TaskTab.private,
+            today: state.today,
+            tabs: places,
+          );
+          await cubit.reload();
+        },
+        onNotifications: () async {
+          await openNotifications(context);
+          // Someone may have added the viewer to a project (decision 0010).
+          await cubit.reloadTabs();
+          await cubit.reload();
+        },
+        onOpen: (task) async {
+          await showTaskDetailSheet(
             context,
             api: context.read<TasksApi>(),
-            scope: UserLog(state.user!),
+            task: task,
             today: state.today,
-          ),
-          onSearch: cubit.search,
-          onStopSearch: cubit.stopSearch,
-          onViewOptions: () async {
-            final v = await showViewOptionsSheet(
-              context,
-              current: state.view,
-              personal: state.activeTab?.kind == TabKind.private,
-              members: state.members,
-              meId: state.user!.id,
-            );
-            if (v != null) cubit.setView(v);
-          },
-          onNotifications: () async {
-            await openNotifications(context);
-            // Someone may have added the viewer to a project (decision 0010).
-            await cubit.reloadTabs();
-            await cubit.reload();
-          },
-          onOpen: (task) async {
-            await showTaskDetailSheet(
-              context,
-              api: context.read<TasksApi>(),
-              task: task,
-              today: state.today,
-            );
-            await cubit.reload();
-          },
-        );
-        return Material(
-          color: Colors.black,
-          child: Column(
-            children: [
-              HomeHeader(
-                state: state,
-                onNotifications: () async {
-                  await openNotifications(context);
-                  // Someone may have added the viewer to a project (0010).
-                  await cubit.reloadTabs();
-                  await cubit.reload();
-                },
-                onMyActivity: () => openActivity(
-                  context,
-                  api: context.read<TasksApi>(),
-                  scope: UserLog(state.user!),
-                  today: state.today,
-                ),
-                onAccountSettings: () =>
-                    showToast(context, 'action: account settings'),
-                onLogOut: onLogOut,
-              ),
-              Expanded(child: view),
-            ],
-          ),
-        );
-      },
+          );
+          await cubit.reload();
+        },
+      ),
     );
   }
 }

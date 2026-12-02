@@ -8,6 +8,8 @@ import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/screens/activity_screen.dart';
 import 'package:tasko/tasks/http_tasks_api.dart' show ApiException;
 import 'package:tasko/tasks/screens/home_panel.dart';
+import 'package:tasko/tasks/screens/home_view.dart';
+import 'package:tasko/tasks/task_rules.dart';
 import 'package:tasko/tasks/screens/task_detail_sheet.dart';
 import 'package:tasko/tasks/tasks_api.dart';
 
@@ -28,13 +30,56 @@ void main() {
           value: api,
           child: BlocProvider(
             create: (_) => HomeCubit(api, now: () => now)..load(),
-            child: HomePanel(onLogOut: () {}),
+            child: const HomePanel(),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
   }
+
+  /// A log opened from a button: v2 home has no toolbar or account menu
+  /// to reach it (B41).
+  Future<void> log(
+    WidgetTester tester,
+    ActivityScope Function(List<TaskTab>) scope,
+  ) async {
+    tester.view.physicalSize = const Size(393 * 3, 1400 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final api = FakeTasksApi(today: now);
+    final tabs = await api.myTabs();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: v1Theme,
+        home: RepositoryProvider<TasksApi>.value(
+          value: api,
+          child: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => openActivity(
+                  context,
+                  api: api,
+                  scope: scope(tabs),
+                  today: now,
+                ),
+                child: const Text('open log'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open log'));
+    await tester.pumpAndSettle();
+  }
+
+  TabLog tabLog(List<TaskTab> tabs, String name) =>
+      TabLog(tabs.firstWhere((t) => t.name == name));
+
+  /// A chip in home's filter strip, not a row's scope text.
+  Finder chip(String name) =>
+      find.descendant(of: find.byType(TabChips), matching: find.text(name));
 
   Future<void> tap(WidgetTester tester, Finder f) async {
     await tester.ensureVisible(f);
@@ -43,27 +88,22 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  final activity = find.byTooltip('Activity');
-
-  testWidgets(
-    'the toolbar icon shows only on tabs whose log the viewer opens',
-    (tester) async {
-      await home(tester);
-      final shown = <String, bool>{};
-      for (final tab in ['tech', 'tasko-app', 'tasko-web']) {
-        await tap(tester, find.text(tab));
-        shown[tab] = activity.evaluate().isNotEmpty;
-      }
-      expect(shown, {'tech': true, 'tasko-app': false, 'tasko-web': true});
-    },
-  );
+  test('a tab’s log opens only for its leads (0014)', () async {
+    final tabs = await FakeTasksApi(today: now).myTabs();
+    expect(
+      {
+        for (final t in tabs)
+          if (t.kind != TabKind.private)
+            t.name: canViewDivisionLog(t) || canViewProjectLog(t),
+      },
+      {'tech': true, 'tasko-app': false, 'tasko-web': true},
+    );
+  });
 
   testWidgets('the division log: its own rows and its projects’ member rows', (
     tester,
   ) async {
-    await home(tester);
-    await tap(tester, find.text('tech'));
-    await tap(tester, activity);
+    await log(tester, (tabs) => tabLog(tabs, 'tech'));
     expect(find.text('tech activity'), findsOneWidget);
     expect(
       find.text('Mira deleted the repeat Rotate backups'),
@@ -74,9 +114,7 @@ void main() {
   });
 
   testWidgets('tapping someone opens their own log', (tester) async {
-    await home(tester);
-    await tap(tester, find.text('tasko-web'));
-    await tap(tester, activity);
+    await log(tester, (tabs) => tabLog(tabs, 'tasko-web'));
     expect(find.text('tasko-web activity'), findsOneWidget);
     await tap(tester, find.byTooltip('Budi’s activity').first);
     expect(find.text('Budi activity'), findsOneWidget);
@@ -84,17 +122,13 @@ void main() {
   });
 
   testWidgets('a task row opens Task Detail', (tester) async {
-    await home(tester);
-    await tap(tester, find.text('tasko-web'));
-    await tap(tester, activity);
+    await log(tester, (tabs) => tabLog(tabs, 'tasko-web'));
     await tap(tester, find.text('Ana approved Fix footer links'));
     expect(find.byType(TaskDetailView), findsOneWidget);
   });
 
   testWidgets('a series row opens nothing', (tester) async {
-    await home(tester);
-    await tap(tester, find.text('tech'));
-    await tap(tester, activity);
+    await log(tester, (tabs) => tabLog(tabs, 'tech'));
     await tap(tester, find.text('Mira deleted the repeat Rotate backups'));
     expect(find.byType(TaskDetailView), findsNothing);
   });
@@ -111,10 +145,12 @@ void main() {
     );
   });
 
-  testWidgets('my activity, from the account menu', (tester) async {
-    await home(tester);
-    await tap(tester, find.byTooltip('Account'));
-    await tap(tester, find.text('my activity'));
+  testWidgets('my activity', (tester) async {
+    await log(
+      tester,
+      (_) =>
+          const UserLog(User(id: 1, name: 'Mira', email: 'mira@arcbyte.dev')),
+    );
     expect(find.text('Mira activity'), findsOneWidget);
     expect(find.text('Mira deleted the repeat Rotate backups'), findsOneWidget);
   });
@@ -123,7 +159,7 @@ void main() {
     tester,
   ) async {
     await home(tester);
-    await tap(tester, find.text('tasko-web'));
+    await tap(tester, chip('tasko-web'));
     await tap(tester, find.text('Deploy staging'));
     await tap(tester, find.byTooltip('History'));
     expect(find.text('Deploy staging activity'), findsOneWidget);
@@ -140,7 +176,7 @@ void main() {
     await tester.pumpAndSettle();
     Navigator.of(tester.element(find.text('Deploy staging').last)).pop();
     await tester.pumpAndSettle();
-    await tap(tester, find.text('tasko-app'));
+    await tap(tester, chip('tasko-app'));
     await tap(tester, find.text('Set up CI'));
     expect(find.byTooltip('Request extension'), findsOneWidget);
     expect(find.byTooltip('History'), findsNothing);

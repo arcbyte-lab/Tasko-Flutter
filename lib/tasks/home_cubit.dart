@@ -25,7 +25,11 @@ class HomeState {
     this.workspaceOpen = false,
     this.homeTab,
     this.chatsUnread = 0,
+    this.failed = false,
   });
+
+  /// The last load failed; home shows a retry banner.
+  final bool failed;
 
   /// Midnight of the current day; the cubit reads the clock once per load.
   final DateTime today;
@@ -41,23 +45,18 @@ class HomeState {
   final List<TaskTab> tabs;
   final TaskTab? activeTab;
 
-  /// What the home tab bar shows: the divisions and projects. "my tasks" and
-  /// "private" live on My Workspace only (decision 0020).
-  // ponytail: a user with no division or project would get an empty bar, so
-  // "private" stays on home for them; drop it if every user has a division.
-  List<TaskTab> get homeTabs {
-    final shared = tabs
-        .where((t) => t.kind == TabKind.division || t.kind == TabKind.project)
-        .toList();
-    return shared.isEmpty
-        ? tabs.where((t) => t.kind == TabKind.private).toList()
-        : shared;
-  }
+  List<TaskTab> get _projects =>
+      tabs.where((t) => t.kind == TabKind.project).toList();
 
-  /// My Workspace's tab bar: "my tasks" and "private".
-  List<TaskTab> get workspaceTabs => tabs
-      .where((t) => t.kind == TabKind.myTasks || t.kind == TabKind.private)
-      .toList();
+  /// Home's chips: All Tasks, then each project (decision 0033).
+  List<TaskTab> get homeTabs => [TaskTab.allTasks, ..._projects];
+
+  /// My Workbench's chips: My Tasks, Private, then each project.
+  List<TaskTab> get workspaceTabs => [
+    TaskTab.myTasks,
+    ...tabs.where((t) => t.kind == TabKind.private),
+    ..._projects,
+  ];
 
   /// My Workspace is pulled down over home.
   final bool workspaceOpen;
@@ -71,17 +70,26 @@ class HomeState {
 
   bool get _myTasks => activeTab?.kind == TabKind.myTasks;
 
+  /// "my tasks" or "all tasks": gathered from the other tabs.
+  bool get _gathers => _myTasks || activeTab?.kind == TabKind.allTasks;
+
   /// Every task in [activeTab], unfiltered. For "my tasks", the user's
-  /// tasks gathered from every other tab (decision 0017).
+  /// tasks gathered from every other tab (decision 0017); for "all tasks",
+  /// every division and project task (0033).
   // ponytail: gathered on every read; keep it in the state if users in many
   // tabs find the list slow.
-  List<Task> get tasks => _myTasks
-      ? [
-          for (final MapEntry(key: tab, value: list) in tasksByTab.entries)
-            for (final t in list)
-              if (user != null && isMine(t, tab, user!.id)) t,
-        ]
-      : tasksByTab[activeTab] ?? const [];
+  List<Task> get tasks => switch (activeTab?.kind) {
+    TabKind.myTasks => [
+      for (final MapEntry(key: tab, value: list) in tasksByTab.entries)
+        for (final t in list)
+          if (user != null && isMine(t, tab, user!.id)) t,
+    ],
+    TabKind.allTasks => [
+      for (final MapEntry(key: tab, value: list) in tasksByTab.entries)
+        if (tab.kind != TabKind.private) ...list,
+    ],
+    _ => tasksByTab[activeTab] ?? const [],
+  };
 
   /// The strip's counts: over every tab, whichever is active (decision 0018).
   Workload get workload => user == null
@@ -123,8 +131,9 @@ class HomeState {
   /// Each tab's members, for assignee names. Empty for `private`.
   final Map<TaskTab, List<Member>> membersByTab;
 
-  /// The active tab's members; in "my tasks", everyone in any tab, once.
-  List<Member> get members => _myTasks
+  /// The active tab's members; in "my tasks" and "all tasks", everyone in
+  /// any tab, once.
+  List<Member> get members => _gathers
       ? {
           for (final list in membersByTab.values)
             for (final m in list) m.user.id: m,
@@ -138,7 +147,7 @@ class HomeState {
   final bool monthOpen;
   bool get showsWeek => !monthOpen;
 
-  bool get loading => user == null;
+  bool get loading => user == null && !failed;
   bool get searching => query != null;
 
   bool _shown(Task t) =>
@@ -208,6 +217,7 @@ class HomeState {
     bool? workspaceOpen,
     TaskTab? homeTab,
     int? chatsUnread,
+    bool? failed,
   }) => HomeState(
     today: today,
     month: month ?? this.month,
@@ -227,6 +237,7 @@ class HomeState {
     workspaceOpen: workspaceOpen ?? this.workspaceOpen,
     homeTab: homeTab ?? this.homeTab,
     chatsUnread: chatsUnread ?? this.chatsUnread,
+    failed: failed ?? this.failed,
   );
 }
 
@@ -245,17 +256,27 @@ class HomeCubit extends Cubit<HomeState> {
   /// Loads every tab at once, so a swipe never waits on the network.
   // ponytail: one request per tab on load; fine for a handful of tabs, page
   // them in lazily if users end up in dozens of projects.
-  /// "my tasks" comes first in [HomeState.tabs] but lives on My Workspace
-  /// (hifi H13); home opens on its first tab. It has no tasks or members of
-  /// its own.
+  /// "my tasks" and "all tasks" come first in [HomeState.tabs]; they have
+  /// no tasks or members of their own. Home opens on "all tasks" (0033).
+  /// A failure shows the retry banner; [load] again retries.
   Future<void> load() async {
+    emit(state.copyWith(failed: false));
+    try {
+      await _load();
+    } catch (_) {
+      emit(state.copyWith(failed: true));
+      rethrow;
+    }
+  }
+
+  Future<void> _load() async {
     final user = await _api.me();
     final tabs = await _api.myTabs();
     final tasks = await Future.wait(tabs.map(_api.tasksFor));
     final members = await Future.wait(tabs.map(_api.membersOf));
     final loaded = state.copyWith(
       user: user,
-      tabs: [TaskTab.myTasks, ...tabs],
+      tabs: [TaskTab.myTasks, TaskTab.allTasks, ...tabs],
       tasksByTab: Map.fromIterables(tabs, tasks),
       membersByTab: Map.fromIterables(tabs, members),
       unread: await _unread(),
@@ -325,7 +346,7 @@ class HomeCubit extends Cubit<HomeState> {
     ]);
     final members = await Future.wait(tabs.map(_api.membersOf));
     final next = state.copyWith(
-      tabs: [TaskTab.myTasks, ...tabs],
+      tabs: [TaskTab.myTasks, TaskTab.allTasks, ...tabs],
       tasksByTab: Map.fromIterables(tabs, tasks),
       membersByTab: Map.fromIterables(tabs, members),
     );
@@ -353,11 +374,16 @@ class HomeCubit extends Cubit<HomeState> {
     );
   }
 
-  /// "my tasks" refreshes every tab it gathers from.
+  /// "my tasks" and "all tasks" refresh every tab they gather from.
   Future<void> _refresh(TaskTab tab) async {
-    final tabs = tab.kind == TabKind.myTasks
-        ? state.tasksByTab.keys.toList()
-        : [tab];
+    final tabs = switch (tab.kind) {
+      TabKind.myTasks => state.tasksByTab.keys.toList(),
+      TabKind.allTasks => [
+        for (final t in state.tasksByTab.keys)
+          if (t.kind != TabKind.private) t,
+      ],
+      _ => [tab],
+    };
     final tasks = await Future.wait(tabs.map(_api.tasksFor));
     emit(
       state.copyWith(

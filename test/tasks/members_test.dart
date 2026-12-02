@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/members_cubit.dart';
-import 'package:tasko/tasks/screens/home_panel.dart';
+import 'package:tasko/tasks/screens/members_screen.dart';
 import 'package:tasko/tasks/tasks_api.dart';
 import 'package:tasko/tasks/widgets/pickers.dart';
 
@@ -53,30 +53,34 @@ void main() {
   });
 
   group('members screen', () {
+    late FakeTasksApi api;
+
+    /// The members screen opened from a button. On v2 home it opens from a
+    /// project chip's actions menu (B40).
     Future<void> openOn(WidgetTester tester, String tab) async {
       tester.view.physicalSize = const Size(393 * 3, 852 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      final api = FakeTasksApi(today: now);
+      api = FakeTasksApi(today: now);
+      // with the viewer's role on it, as home has it
+      final project = (await api.myTabs()).firstWhere((t) => t.name == tab);
       await tester.pumpWidget(
         MaterialApp(
           theme: v1Theme,
           home: RepositoryProvider<TasksApi>.value(
             value: api,
-            child: BlocProvider(
-              create: (_) => HomeCubit(api, now: () => now)..load(),
-              child: HomePanel(onLogOut: () {}),
+            child: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () => openMembers(context, tab: project, meId: 1),
+                  child: const Text('open members'),
+                ),
+              ),
             ),
           ),
         ),
       );
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('Members'), findsNothing); // private tab
-      await tester.ensureVisible(find.text(tab));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(tab));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Members'));
+      await tester.tap(find.text('open members'));
       await tester.pumpAndSettle();
     }
 
@@ -112,10 +116,12 @@ void main() {
       await tester.tap(find.text('leave project'));
       await tester.pumpAndSettle();
 
-      // Back home, and the project's tab is gone.
+      // The screen closes, and the project is no longer one of the tabs.
       expect(find.text('add member'), findsNothing);
-      expect(find.text('tasko-app'), findsNothing);
-      expect(find.text('tasko-web'), findsOneWidget);
+      expect(find.text('open members'), findsOneWidget);
+      expect([
+        for (final t in await api.myTabs()) t.name,
+      ], isNot(contains('tasko-app')));
     });
   });
 }

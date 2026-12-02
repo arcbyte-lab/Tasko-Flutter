@@ -13,29 +13,67 @@ void main() {
     await cubit.load();
   });
 
-  test('loads my tasks first in the list but home opens on tech; '
-      'My Workspace opens on my tasks (0020)', () {
+  test('home opens on All Tasks, then the projects; My Workbench has My '
+      'Tasks, Private, then the projects (0033)', () {
     expect(cubit.state.tabs.map((t) => t.name), [
       'my tasks',
+      'all tasks',
       'private',
       'tech',
       'tasko-app',
       'tasko-web',
     ]);
-    expect(cubit.state.activeTab, FakeTasksApi.tech);
+    expect(cubit.state.activeTab, TaskTab.allTasks);
     expect(cubit.state.homeTabs, [
-      FakeTasksApi.tech,
+      TaskTab.allTasks,
       FakeTasksApi.taskoApp,
       FakeTasksApi.taskoWeb,
     ]);
-    expect(cubit.state.workspaceTabs, [TaskTab.myTasks, TaskTab.private]);
-    expect(cubit.state.tasksByTab.keys, isNot(contains(TaskTab.myTasks)));
+    expect(cubit.state.workspaceTabs, [
+      TaskTab.myTasks,
+      TaskTab.private,
+      FakeTasksApi.taskoApp,
+      FakeTasksApi.taskoWeb,
+    ]);
+    expect(cubit.state.tasksByTab.keys, isNot(contains(TaskTab.allTasks)));
     cubit.openWorkspace();
-    expect(cubit.state.workspaceOpen, isTrue);
     expect(cubit.state.activeTab, TaskTab.myTasks);
     cubit.closeWorkspace();
-    expect(cubit.state.workspaceOpen, isFalse);
-    expect(cubit.state.activeTab, FakeTasksApi.tech);
+    expect(cubit.state.activeTab, TaskTab.allTasks);
+  });
+
+  test('all tasks: every division and project task, no private ones', () async {
+    final api = FakeTasksApi(today: DateTime(2026, 10, 7));
+    await api.createTask(
+      FakeTasksApi.tech,
+      name: 'Rack the new server',
+      priority: Priority.medium,
+    );
+    final cubit = HomeCubit(api, now: () => DateTime(2026, 10, 7, 10));
+    await cubit.load();
+    final all = cubit.state.tasks;
+    final team = [
+      for (final MapEntry(key: tab, value: list)
+          in cubit.state.tasksByTab.entries)
+        if (tab.kind != TabKind.private) ...list,
+    ];
+    expect(all.map((t) => t.id).toSet(), team.map((t) => t.id).toSet());
+    expect(all.where((t) => t.personal), isEmpty);
+    expect(
+      all.any((t) => cubit.state.tabOf(t) == FakeTasksApi.tech),
+      isTrue,
+      reason: 'division tasks are only reachable here',
+    );
+  });
+
+  test('a failed load shows the retry state; retrying loads', () async {
+    final failing = HomeCubit(_FailOnce(today: DateTime(2026, 10, 7)));
+    await expectLater(failing.load(), throwsException);
+    expect(failing.state.failed, isTrue);
+    expect(failing.state.loading, isFalse);
+    await failing.load();
+    expect(failing.state.failed, isFalse);
+    expect(failing.state.user, isNotNull);
   });
 
   test('my tasks: personal, assigned to me, and my reviews (0017)', () async {
@@ -164,4 +202,20 @@ void main() {
     cubit.changeMonth(-2);
     expect(cubit.state.month, DateTime(2026, 9));
   });
+}
+
+/// Fails the first `me()`, as when the phone is offline.
+class _FailOnce extends FakeTasksApi {
+  _FailOnce({required super.today});
+
+  var _failed = false;
+
+  @override
+  Future<User> me() async {
+    if (!_failed) {
+      _failed = true;
+      throw Exception('offline');
+    }
+    return super.me();
+  }
 }
