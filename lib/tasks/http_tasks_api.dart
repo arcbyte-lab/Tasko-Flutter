@@ -317,6 +317,51 @@ class HttpTasksApi implements TasksApi {
   Future<Task> task(int id) async => _task(await _get('/tasks/$id'));
 
   @override
+  Future<({List<MediaFolder> projects, List<MediaFolder> divisions})>
+  mediaFolders() async {
+    final json = await _get('/media/folders');
+    return (
+      projects: [for (final f in json['projects']) _folder(f)],
+      divisions: [for (final f in json['divisions']) _folder(f)],
+    );
+  }
+
+  @override
+  Future<List<TaskFolder>> taskFolders(MediaFolder folder) async {
+    final json = await _get('/media/folders/${folder.kind.name}/${folder.id}');
+    return [
+      for (final t in json['tasks'])
+        TaskFolder(
+          taskId: t['taskId'] as int,
+          code: t['code'] as String?,
+          name: t['name'] as String,
+          files: t['files'] as int,
+          lastUpdated: _time(t['lastUpdated']),
+        ),
+    ];
+  }
+
+  @override
+  Future<List<MediaFile>> mediaFiles(int taskId) async {
+    final json = await _get('/media/tasks/$taskId/files');
+    return [
+      for (final f in json['files'])
+        MediaFile(
+          id: f['id'] as String,
+          name: f['name'] as String,
+          type: MediaType.values.byName(f['type'] as String),
+          size: f['size'] as int?,
+          mime: f['mime'] as String?,
+          width: f['width'] as int?,
+          height: f['height'] as int?,
+          url: f['url'] as String,
+          uploadedAt: _time(f['uploadedAt']),
+          uploader: _user(f['uploader']),
+        ),
+    ];
+  }
+
+  @override
   Future<({List<ActivityEntry> items, int? next})> activity(
     ActivityScope scope, {
     int? before,
@@ -348,6 +393,15 @@ User _user(dynamic j) => User(
   name: j['name'] as String,
   email: j['email'] as String?,
   mustChangePassword: j['mustChangePassword'] as bool? ?? false,
+);
+
+MediaFolder _folder(dynamic j) => MediaFolder(
+  kind: TabKind.values.byName(j['kind'] as String),
+  id: j['id'] as int,
+  name: j['name'] as String,
+  division: j['division'] as String?,
+  files: j['files'] as int,
+  lastUpdated: _time(j['lastUpdated']),
 );
 
 TaskTab _tab(dynamic j) => TaskTab(
