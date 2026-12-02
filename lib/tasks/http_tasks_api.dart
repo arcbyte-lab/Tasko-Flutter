@@ -409,6 +409,7 @@ TaskTab _tab(dynamic j) => TaskTab(
   j['id'] as int,
   j['name'] as String,
   role: j['role'] as String?,
+  divisionId: j['divisionId'] as int?,
 );
 
 Member _member(dynamic j) => Member(_user(j['user']), j['role'] as String);

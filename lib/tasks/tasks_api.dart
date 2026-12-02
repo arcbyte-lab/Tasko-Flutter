@@ -816,8 +816,14 @@ class FakeTasksApi implements TasksApi {
       .firstWhere((t) => t.id == id && t.personal == personal);
 
   /// [tab] with the viewer's role in it.
-  TaskTab _mine(TaskTab tab) =>
-      TaskTab(tab.kind, tab.id, tab.name, role: _memberIn(tab, _me.id)?.role);
+  // The fake's one division is tech, so every project sits in it.
+  TaskTab _mine(TaskTab tab) => TaskTab(
+    tab.kind,
+    tab.id,
+    tab.name,
+    role: _memberIn(tab, _me.id)?.role,
+    divisionId: tab.kind == TabKind.project ? tech.id : null,
+  );
 
   Member? _memberIn(TaskTab tab, int userId) =>
       _members[tab]?.where((m) => m.user.id == userId).firstOrNull;

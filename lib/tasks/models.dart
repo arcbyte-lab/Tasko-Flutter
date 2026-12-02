@@ -183,7 +183,7 @@ enum TabKind { myTasks, allTasks, private, division, project }
 /// A tab on the home screen: `private`, a division, or a project
 /// (arcbyte decision 0002).
 class TaskTab {
-  const TaskTab(this.kind, this.id, this.name, {this.role});
+  const TaskTab(this.kind, this.id, this.name, {this.role, this.divisionId});
 
   final TabKind kind;
   final int id;
@@ -193,6 +193,11 @@ class TaskTab {
   /// null on `private`. Only decides which buttons show: the server checks
   /// every change. Not part of equality.
   final String? role;
+
+  /// A project's division, whose leads may duplicate it (0029); null on
+  /// the other tabs, and from a server that does not send it yet. Not part
+  /// of equality.
+  final int? divisionId;
 
   static const private = TaskTab(TabKind.private, 0, 'private');
   static const myTasks = TaskTab(TabKind.myTasks, 0, 'my tasks');

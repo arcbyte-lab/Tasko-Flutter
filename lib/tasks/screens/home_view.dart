@@ -32,6 +32,7 @@ class HomeView extends StatelessWidget {
     required this.onSearch,
     required this.onOpenWorkbench,
     required this.onRetry,
+    this.onHoldProject,
   });
 
   final HomeState state;
@@ -54,6 +55,9 @@ class HomeView extends StatelessWidget {
   final ValueChanged<String> onSearch;
   final VoidCallback onOpenWorkbench;
   final VoidCallback onRetry;
+
+  /// A long-press on a project chip, with where the chip is (B40).
+  final void Function(TaskTab project, Rect chip)? onHoldProject;
 
   @override
   Widget build(BuildContext context) {
@@ -84,7 +88,12 @@ class HomeView extends StatelessWidget {
                 else if (state.loading)
                   const Expanded(child: _Skeleton())
                 else ...[
-                  TabChips(tabs: tabs, active: active, onSelect: onSelectTab),
+                  TabChips(
+                    tabs: tabs,
+                    active: active,
+                    onSelect: onSelectTab,
+                    onLongPress: onHoldProject,
+                  ),
                   HomeCalendar(
                     month: state.month,
                     week: state.week,
@@ -356,7 +365,9 @@ class TabChips extends StatelessWidget {
   final List<TaskTab> tabs;
   final TaskTab active;
   final ValueChanged<TaskTab> onSelect;
-  final ValueChanged<TaskTab>? onLongPress;
+
+  /// A long-press on a project chip, with the chip's rect on screen.
+  final void Function(TaskTab project, Rect chip)? onLongPress;
 
   static String label(TaskTab t) => switch (t.kind) {
     TabKind.allTasks => 'All Tasks',
@@ -381,32 +392,39 @@ class TabChips extends StatelessWidget {
               child: Semantics(
                 button: true,
                 selected: t == active,
-                child: GestureDetector(
-                  onTap: () => onSelect(t),
-                  onLongPress: hold == null || t.kind != TabKind.project
-                      ? null
-                      : () => hold(t),
-                  child: Container(
-                    padding: const EdgeInsets.all(2),
-                    decoration: ShapeDecoration(
-                      shape: StadiumBorder(
-                        side: BorderSide(color: c.borderDefault),
-                      ),
-                    ),
+                child: Builder(
+                  builder: (chip) => GestureDetector(
+                    onTap: () => onSelect(t),
+                    onLongPress: hold == null || t.kind != TabKind.project
+                        ? null
+                        : () {
+                            final box = chip.findRenderObject()! as RenderBox;
+                            hold(t, box.localToGlobal(Offset.zero) & box.size);
+                          },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
+                      padding: const EdgeInsets.all(2),
                       decoration: ShapeDecoration(
-                        color: t == active ? c.actionPrimary : c.surfaceRaised,
-                        shape: const StadiumBorder(),
+                        shape: StadiumBorder(
+                          side: BorderSide(color: c.borderDefault),
+                        ),
                       ),
-                      child: Text(
-                        label(t),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: t == active ? c.textOnColor : c.textStrong,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: ShapeDecoration(
+                          color: t == active
+                              ? c.actionPrimary
+                              : c.surfaceRaised,
+                          shape: const StadiumBorder(),
+                        ),
+                        child: Text(
+                          label(t),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: t == active ? c.textOnColor : c.textStrong,
+                          ),
                         ),
                       ),
                     ),
