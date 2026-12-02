@@ -319,7 +319,6 @@ class ConversationView extends StatefulWidget {
     required this.state,
     required this.now,
     required this.onSend,
-    this.onAttach,
     required this.onOpenTask,
   });
 
@@ -329,9 +328,6 @@ class ConversationView extends StatefulWidget {
   final DateTime now;
   final Future<void> Function(String text) onSend;
 
-  /// Null shows attach muted: photos in comments wait on the owner's call
-  /// at the end of phase 2.
-  final VoidCallback? onAttach;
   final VoidCallback onOpenTask;
 
   @override
@@ -467,23 +463,14 @@ class _ConversationViewState extends State<ConversationView> {
             Padding(
               padding: const EdgeInsets.fromLTRB(15, 0, 15, 12),
               child: Container(
-                padding: const EdgeInsets.fromLTRB(4, 6, 6, 6),
+                // Text only, no attach button (decision 0035).
+                padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
                 decoration: BoxDecoration(
                   color: c.surfaceRaised,
                   borderRadius: BorderRadius.circular(24),
                 ),
                 child: Row(
                   children: [
-                    IconButton(
-                      onPressed: widget.onAttach,
-                      tooltip: 'Attach',
-                      icon: Icon(
-                        Icons.attach_file,
-                        color: widget.onAttach == null
-                            ? c.textDisabled
-                            : c.iconDefault,
-                      ),
-                    ),
                     Expanded(
                       child: TextField(
                         controller: _field,
