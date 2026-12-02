@@ -8,6 +8,7 @@ import 'package:tasko/shell/nav_bar.dart';
 import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/screens/discussion_screen.dart';
 import 'package:tasko/tasks/screens/home_panel.dart';
+import 'package:tasko/tasks/screens/media_screen.dart';
 import 'package:tasko/tasks/tasks_api.dart';
 
 void main() {
@@ -53,7 +54,7 @@ void main() {
     await pump(tester);
     for (final (tip, shows) in [
       ('Recurring', find.text('Recurring is not built yet')),
-      ('Media', find.text('Media is not built yet')),
+      ('Media', find.byType(MediaTab)),
       ('Discussion', find.byType(DiscussionListView)),
       ('Account', find.text('Appearance')),
       ('Home', find.byType(HomePanel)),
