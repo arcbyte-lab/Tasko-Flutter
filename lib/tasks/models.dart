@@ -375,10 +375,14 @@ class User {
 /// Someone who can be assigned a task in a tab: `project_members.role` or
 /// `division_members.role_type`.
 class Member {
-  const Member(this.user, this.role, {this.joinedAt});
+  const Member(this.user, this.role, {this.joinedAt, this.division});
 
   final User user;
   final String role;
+
+  /// Their own division's name, under their name in the team sheet (v2-B18);
+  /// one per user (0039). Null when in none, or from an older server.
+  final String? division;
 
   /// When they joined the tab; the first lead by join date is a division
   /// task's default reviewer (0036). Null from a server that does not send it.

@@ -303,7 +303,11 @@ class FixtureTasksApi implements TasksApi {
         for (final m in _list(
           'projectMembers',
         ).where((m) => m['project'] == tab.id))
-          Member(_user(m['user'] as int), m['role'] as String),
+          Member(
+            _user(m['user'] as int),
+            m['role'] as String,
+            division: _divisionOf(m['user'] as int),
+          ),
       ],
       TabKind.division => [
         for (final m in _list(
@@ -312,6 +316,7 @@ class FixtureTasksApi implements TasksApi {
           Member(
             _user(m['user'] as int),
             m['role'] as String,
+            division: _divisionOf(m['user'] as int),
             joinedAt: _today.subtract(
               Duration(days: m['joinedDaysAgo'] as int? ?? 0),
             ),
@@ -772,13 +777,102 @@ class FixtureTasksApi implements TasksApi {
     TaskTab project,
     int userId, {
     String role = 'member',
-  }) => throw UnimplementedError('Projects (F3)');
+  }) async {
+    final mine = _manager(project.id);
+    if (role == 'owner') {
+      throw mine == 'owner'
+          ? const ApiException(
+              422,
+              'A project has one owner: make someone owner by handing it over',
+            )
+          : const ApiException(
+              403,
+              'Only an owner can make or remove an owner',
+            );
+    }
+    if (!_list('users').any((u) => u['id'] == userId)) {
+      throw const ApiException(404, 'No such user');
+    }
+    if (_memberRow(project.id, userId) != null) {
+      throw const ApiException(409, 'Already a member');
+    }
+    _list(
+      'projectMembers',
+    ).add({'user': userId, 'project': project.id, 'role': role});
+    return Member(_user(userId), role, division: _divisionOf(userId));
+  }
 
+  /// The server's rules (v2-A12, 0023): only the owner touches the owner
+  /// role; making someone owner hands it over; the owner's row is locked.
   @override
-  Future<Member> setMemberRole(TaskTab project, int userId, String role) =>
-      throw UnimplementedError('Projects (F3)');
+  Future<Member> setMemberRole(TaskTab project, int userId, String role) async {
+    final mine = _manager(project.id);
+    final row = _memberRow(project.id, userId) ?? _notAMember();
+    final current = row['role'] as String;
+    if ((role == 'owner' || current == 'owner') && mine != 'owner') {
+      throw const ApiException(
+        403,
+        'Only an owner can make or remove an owner',
+      );
+    }
+    if (current == 'owner') {
+      throw const ApiException(422, 'The owner hands the project over first');
+    }
+    if (role == 'owner') _memberRow(project.id, _meId)!['role'] = 'member';
+    row['role'] = role;
+    return Member(_user(userId), role, division: _divisionOf(userId));
+  }
 
+  /// A manager removes someone; anyone else may leave, but not the owner,
+  /// who hands over first (0023).
+  // ponytail: a removed member's open tasks keep their assignee here; the
+  // server unassigns them (0010). Model it when a test needs it.
   @override
-  Future<void> removeMember(TaskTab project, int userId) =>
-      throw UnimplementedError('Projects (F3)');
+  Future<void> removeMember(TaskTab project, int userId) async {
+    final self = userId == _meId;
+    final mine = self ? _roleIn(project.id) : _manager(project.id);
+    _assertOpen(project.id);
+    final row = _memberRow(project.id, userId) ?? _notAMember();
+    if (!self && row['role'] == 'owner' && mine != 'owner') {
+      throw const ApiException(
+        403,
+        'Only an owner can make or remove an owner',
+      );
+    }
+    if (row['role'] == 'owner') {
+      throw const ApiException(422, 'The owner hands the project over first');
+    }
+    _list('projectMembers').remove(row);
+  }
+
+  Map<String, dynamic>? _memberRow(int project, int userId) => _list(
+    'projectMembers',
+  ).where((m) => m['project'] == project && m['user'] == userId).firstOrNull;
+
+  Never _notAMember() =>
+      throw const ApiException(404, 'Not a member of this project');
+
+  /// The viewer's role if they run [project]'s team (owner or PIC), for a
+  /// change to an open project; 403 or 409 otherwise.
+  String _manager(int project) {
+    final role = _roleIn(project);
+    if (role != 'owner' && role != 'person-in-charge') {
+      throw const ApiException(
+        403,
+        'Only an owner or person-in-charge can change the team',
+      );
+    }
+    _assertOpen(project);
+    return role!;
+  }
+
+  String? _divisionOf(int userId) {
+    final m = _list(
+      'divisionMembers',
+    ).where((m) => m['user'] == userId).firstOrNull;
+    return m == null
+        ? null
+        : _list('divisions').firstWhere((d) => d['id'] == m['division'])['name']
+              as String;
+  }
 }

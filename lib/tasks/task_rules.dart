@@ -286,6 +286,31 @@ bool canManageMembers(TaskTab tab) =>
     tab.kind == TabKind.project &&
     (tab.role == 'owner' || tab.role == 'person-in-charge');
 
+/// The roles the viewer, with [myRole] in a project, may give [m] in the
+/// team sheet (v2-B18, 0010, 0023). None for the owner's row, which is
+/// locked; an owner may also pick Owner, which hands the project over.
+List<String> teamRolesFor(String? myRole, Member m) {
+  if (m.role == 'owner') return const [];
+  if (myRole != 'owner' && myRole != 'person-in-charge') return const [];
+  return [
+    if (myRole == 'owner') 'owner',
+    'person-in-charge',
+    'member',
+    'viewer',
+  ];
+}
+
+/// The viewer, with [myRole], may remove [m]: an owner or PIC, never the
+/// owner's row, never themselves (they leave instead).
+bool canRemoveFromTeam(String? myRole, Member m, int meId) =>
+    m.user.id != meId &&
+    m.role != 'owner' &&
+    (myRole == 'owner' || myRole == 'person-in-charge');
+
+/// The viewer may leave: any member but the owner, who hands over first
+/// (0023).
+bool canLeaveTeam(String? myRole) => myRole != null && myRole != 'owner';
+
 /// The viewer may see and set up [tab]'s repeating tasks: the same division
 /// admins and supervisors who create projects (arcbyte decision 0012).
 bool canManageRepeats(TaskTab tab) => canCreateProject(tab);
