@@ -31,6 +31,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('after an email change, the email is filled in (0039)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme,
+        home: LoginScreen(onLogin: (_, _) {}, email: 'mira.l@arcbyte.dev'),
+      ),
+    );
+    expect(find.text('mira.l@arcbyte.dev'), findsOneWidget);
+  });
+
   testWidgets('the server accepts: the token goes on', (tester) async {
     String? sentEmail;
     await pump(tester, (email, password) async {

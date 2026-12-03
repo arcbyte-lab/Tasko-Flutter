@@ -10,10 +10,13 @@ enum SessionStatus { reading, loggedOut, mustChangePassword, loggedIn }
 /// Who is logged in, and where the app may go (v2-B6). [api] is set in
 /// [SessionStatus.mustChangePassword] and [SessionStatus.loggedIn].
 class SessionState {
-  const SessionState(this.status, {this.api, this.user});
+  const SessionState(this.status, {this.api, this.user, this.email});
 
   final SessionStatus status;
   final TasksApi? api;
+
+  /// Logged out after an email change: the login form starts with it (0039).
+  final String? email;
 
   /// Null when the server could not be asked at start (offline).
   final User? user;
@@ -99,6 +102,17 @@ class SessionCubit extends Cubit<SessionState> {
     final api = state.api!;
     await api.changePassword(current, newPassword);
     _enter(api, await api.me());
+  }
+
+  /// The profile was saved with the same email: the new name everywhere.
+  void userChanged(User user) =>
+      emit(SessionState(state.status, api: state.api, user: user));
+
+  /// The email changed, which ended every login on the server (0039): back
+  /// to login with the new email filled in.
+  Future<void> emailChanged(String email) async {
+    await forget();
+    emit(SessionState(SessionStatus.loggedOut, email: email));
   }
 
   /// A 401: the login expired or was ended elsewhere.

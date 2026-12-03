@@ -1,3 +1,4 @@
+import '../account/profile_cubit.dart' show isValidEmail;
 import 'http_tasks_api.dart' show ApiException;
 import 'models.dart';
 import 'task_rules.dart';
@@ -185,9 +186,41 @@ class FixtureTasksApi implements TasksApi {
   @override
   Future<User> me() async {
     final u = _user(_meId);
-    return _passwordChanged
-        ? User(id: u.id, name: u.name, email: u.email, avatar: u.avatar)
-        : u;
+    return User(
+      id: u.id,
+      name: _name ?? u.name,
+      email: _email ?? u.email,
+      avatar: u.avatar,
+      mustChangePassword: !_passwordChanged && u.mustChangePassword,
+    );
+  }
+
+  String? _name;
+  String? _email;
+
+  /// The server's checks (v2-A9). Logins aren't modelled: the app signs out
+  /// itself after an email change.
+  @override
+  Future<User> updateMe({String? name, String? email}) async {
+    final n = name?.trim();
+    final e = email?.trim();
+    if (n != null && n.isEmpty) {
+      throw const ApiException(400, 'the name must not be empty');
+    }
+    if (e != null && !isValidEmail(e)) {
+      throw const ApiException(400, 'the email is not a valid address');
+    }
+    final taken = _list('users').any(
+      (u) =>
+          u['id'] != _meId &&
+          (u['email'] as String?)?.toLowerCase() == e?.toLowerCase(),
+    );
+    if (e != null && taken) {
+      throw const ApiException(409, 'That email is already in use');
+    }
+    _name = n ?? _name;
+    _email = e ?? _email;
+    return me();
   }
 
   var _passwordChanged = false;

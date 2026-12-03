@@ -36,6 +36,27 @@ void main() {
 
   Future<String?> stored() => storage.read(key: 'token');
 
+  group('the profile (v2-B12)', () {
+    test('a saved name replaces the user, still logged in', () async {
+      FlutterSecureStorage.setMockInitialValues({'token': 'mira'});
+      final s = session();
+      await s.start();
+      s.userChanged(const User(id: 1, name: 'Mira L'));
+      expect(s.state.status, SessionStatus.loggedIn);
+      expect(s.state.user?.name, 'Mira L');
+    });
+
+    test('a new email logs out, forgets the token, keeps the email', () async {
+      FlutterSecureStorage.setMockInitialValues({'token': 'mira'});
+      final s = session();
+      await s.start();
+      await s.emailChanged('mira.l@arcbyte.dev');
+      expect(s.state.status, SessionStatus.loggedOut);
+      expect(s.state.email, 'mira.l@arcbyte.dev');
+      expect(await stored(), isNull);
+    });
+  });
+
   group('start', () {
     test('no token: logged out', () async {
       FlutterSecureStorage.setMockInitialValues({});

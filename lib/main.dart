@@ -106,7 +106,10 @@ class _TaskoAppState extends State<TaskoApp> {
             SessionStatus.reading => const Scaffold(
               body: Center(child: CircularProgressIndicator()),
             ),
-            SessionStatus.loggedOut => LoginScreen(onLogin: _session.loggedIn),
+            SessionStatus.loggedOut => LoginScreen(
+              onLogin: _session.loggedIn,
+              email: session.email,
+            ),
             SessionStatus.mustChangePassword => ChangePasswordPage(
               forced: true,
               onChange: _session.changePassword,

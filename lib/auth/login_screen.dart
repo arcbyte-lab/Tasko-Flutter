@@ -14,7 +14,15 @@ import '../tasks/models.dart';
 /// The frame asks for a NIK; the server and decision 0031 log in by email,
 /// so the field says EMAIL.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, required this.onLogin, this.logIn = login});
+  const LoginScreen({
+    super.key,
+    required this.onLogin,
+    this.logIn = login,
+    this.email,
+  });
+
+  /// Filled in after an email change signed the user out (0039).
+  final String? email;
 
   final void Function(String token, User user) onLogin;
 
@@ -26,7 +34,7 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _email = TextEditingController();
+  late final _email = TextEditingController(text: widget.email);
   final _password = TextEditingController();
   bool _busy = false;
   String? _error;
