@@ -292,12 +292,17 @@ class HttpTasksApi implements TasksApi {
     String name, {
     String? description,
     DateTime? dueDate,
+    List<NewMember> members = const [],
   }) async => _tab(
     await _send('POST', '/projects', {
       'divisionId': divisionId,
       'name': name,
       'description': ?description,
       'dueDate': ?dueDate?.toIso8601String().substring(0, 10),
+      if (members.isNotEmpty)
+        'members': [
+          for (final m in members) {'userId': m.userId, 'role': m.role},
+        ],
     }),
   );
 

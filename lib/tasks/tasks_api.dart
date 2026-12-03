@@ -4,6 +4,9 @@ import 'task_rules.dart';
 
 /// What the app needs from the server. The only seam in the app:
 /// [HttpTasksApi] talks to Tasko-API; the fake below runs the tests.
+/// Someone picked in the create-project sheet, with their role (v2-B16).
+typedef NewMember = ({int userId, String role});
+
 abstract interface class TasksApi {
   Future<User> me();
 
@@ -77,12 +80,14 @@ abstract interface class TasksApi {
   Future<void> markAllRead();
 
   /// A project in division [divisionId]; the viewer becomes its owner. The
-  /// returned tab carries `role: 'owner'` (arcbyte decision 0010).
+  /// returned tab carries `role: 'owner'` (arcbyte decision 0010). [members]
+  /// are added in the same call (v2-A12); none may be the owner (0023).
   Future<TaskTab> createProject(
     int divisionId,
     String name, {
     String? description,
     DateTime? dueDate,
+    List<NewMember> members = const [],
   });
 
   /// Up to 20 active users whose name or email contains [q], for the member
@@ -596,6 +601,7 @@ class FakeTasksApi implements TasksApi {
     String name, {
     String? description,
     DateTime? dueDate,
+    List<NewMember> members = const [],
   }) async {
     final division = _tabs.firstWhere(
       (t) => t.kind == TabKind.division && t.id == divisionId,
@@ -608,7 +614,11 @@ class FakeTasksApi implements TasksApi {
     final tab = TaskTab(TabKind.project, id, name.trim());
     _tabs.add(tab);
     _tasks[tab] = [];
-    _members[tab] = [const Member(_me, 'owner')];
+    _members[tab] = [
+      const Member(_me, 'owner'),
+      for (final m in members)
+        Member(users.firstWhere((u) => u.id == m.userId), m.role),
+    ];
     return _mine(tab);
   }
 
