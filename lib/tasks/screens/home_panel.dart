@@ -13,7 +13,7 @@ import 'create_task_sheet.dart';
 import 'home_view.dart';
 import 'members_screen.dart';
 import 'new_project_sheet.dart';
-import 'task_detail_sheet.dart';
+import 'task_detail_page.dart';
 
 /// The create menu (B39), narrowed to what the viewer may do: New Project
 /// and New Recurring Task for division leads only (0010, 0012, 0024).
@@ -141,11 +141,12 @@ Future<void> openProjectMenu(
 /// Opens Task Detail, then reloads the list.
 Future<void> _openTask(BuildContext context, HomeState state, Task task) async {
   final cubit = context.read<HomeCubit>();
-  await showTaskDetailSheet(
+  await openTaskDetail(
     context,
     api: context.read<TasksApi>(),
     task: task,
     today: state.today,
+    from: state.workspaceOpen ? 'MY WORKBENCH' : 'HOME',
   );
   await cubit.reload();
 }

@@ -165,6 +165,7 @@ class HttpTasksApi implements TasksApi {
       canRequestExtension: json['canRequestExtension'] as bool,
       canRepeat: json['canRepeat'] as bool? ?? false,
       canViewLog: json['canViewLog'] as bool? ?? false,
+      readOnly: json['readOnly'] as bool? ?? false,
     );
   }
 

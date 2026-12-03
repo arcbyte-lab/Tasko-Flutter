@@ -228,6 +228,30 @@ DetailAction actionFor(
       : DetailAction.submitProof;
 }
 
+/// A sub-task's checkbox in its parent's detail works only when the
+/// sub-task needs no proof and no review; otherwise it moves on in its own
+/// detail (decision 0028). Review only follows a proof here (0004).
+bool canTickSubtask(Task sub) => sub.requiredProofType == null;
+
+/// The parent cannot go to review or done while a sub-task is not done
+/// (decision 0028): Submit proof and Mark done stay disabled.
+bool isGated(Iterable<Task> subtasks) =>
+    subtasks.any((s) => s.status != TaskStatus.done);
+
+/// After the due date in task detail: "4d late", "today", "tomorrow", or
+/// null. Only an open task is late.
+String? dueNote(Task t, DateTime now) {
+  final due = t.dueDate;
+  if (due == null || !isOpen(t)) return null;
+  final days = dateOnly(due).difference(dateOnly(now)).inDays;
+  return switch (days) {
+    < 0 => '${-days}d late',
+    0 => 'today',
+    1 => 'tomorrow',
+    _ => null,
+  };
+}
+
 /// "just now", "45m ago", "2h ago", "3d ago", then the short date.
 String relativeTime(DateTime then, DateTime now) {
   final d = now.difference(then);

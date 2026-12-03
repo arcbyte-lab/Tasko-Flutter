@@ -13,15 +13,16 @@ import '../widgets/reason_sheets.dart';
 import '../widgets/task_row.dart';
 
 /// Opens Task Detail for [task]. Completes once the sheet has closed and
-/// any title or note edit is saved, so the list can reload after it.
-Future<void> showTaskDetailSheet(
+/// any title or note edit is saved, so the list can reload after it; true
+/// when the task was archived.
+Future<bool> showTaskDetailSheet(
   BuildContext context, {
   required TasksApi api,
   required Task task,
   required DateTime today,
 }) async {
   final cubit = TaskDetailCubit(api, task)..load();
-  await showModalBottomSheet<void>(
+  final archived = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     // Keeps a tall sheet (keyboard up) clear of the status bar.
@@ -34,6 +35,7 @@ Future<void> showTaskDetailSheet(
     ),
   );
   await cubit.close();
+  return archived ?? false;
 }
 
 /// Wires [TaskDetailView] to the cubit, the pickers and the follow-up sheets.
@@ -135,7 +137,7 @@ class _TaskDetailPanel extends StatelessWidget {
           onArchive: () async {
             if (!await _confirmArchive(context)) return;
             await cubit.archive();
-            if (context.mounted) Navigator.pop(context);
+            if (context.mounted) Navigator.pop(context, true);
           },
           onProofList: () =>
               showProofListSheet(context, state.detail!.proofs, today),

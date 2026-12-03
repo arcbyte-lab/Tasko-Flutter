@@ -5,7 +5,7 @@ import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/screens/image_viewer.dart';
 import 'package:tasko/tasks/screens/media_screen.dart';
-import 'package:tasko/tasks/screens/task_detail_sheet.dart';
+import 'package:tasko/tasks/screens/task_detail_page.dart';
 import 'package:tasko/tasks/tasks_api.dart';
 
 void main() {
@@ -122,11 +122,11 @@ void main() {
     await swipeUp(tester);
     await tester.tap(find.text('Open task'));
     await tester.pumpAndSettle();
-    expect(find.byType(TaskDetailView), findsOneWidget);
+    expect(find.byType(TaskDetailPage), findsOneWidget);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byType(TaskDetailView), findsNothing);
+    expect(find.byType(TaskDetailPage), findsNothing);
     expect(find.text('1 / 2'), findsOneWidget);
   });
 

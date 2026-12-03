@@ -6,7 +6,7 @@ import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/screens/discussion_screen.dart';
 import 'package:tasko/shell/app_shell.dart';
 import 'package:tasko/tasks/screens/home_panel.dart';
-import 'package:tasko/tasks/screens/task_detail_sheet.dart';
+import 'package:tasko/tasks/screens/task_detail_page.dart';
 import 'package:tasko/tasks/tasks_api.dart';
 import 'package:tasko/tasks/widgets/comment_row.dart';
 
@@ -101,17 +101,11 @@ void main() {
     expect(find.text('TW-0041'), findsOneWidget);
     expect(find.text('tasko-web'), findsOneWidget);
     expect(find.text('Write a comment…'), findsOneWidget);
-    final attach = tester.widget<IconButton>(
-      find.ancestor(
-        of: find.byIcon(Icons.attach_file),
-        matching: find.byType(IconButton),
-      ),
-    );
-    expect(attach.onPressed, isNull); // muted until the owner decides
+    expect(find.byIcon(Icons.attach_file), findsNothing); // text only (0035)
 
     await tester.tap(find.text('Fix login redirect'));
     await tester.pumpAndSettle();
-    expect(find.byType(TaskDetailView), findsOneWidget);
+    expect(find.byType(TaskDetailPage), findsOneWidget);
   });
 
   testWidgets('search narrows by task name or code', (tester) async {
