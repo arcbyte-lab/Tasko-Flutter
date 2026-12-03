@@ -19,7 +19,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: theme ?? darkTheme,
-        home: LoginScreen(onLogin: (t) => token = t, logIn: logIn),
+        home: LoginScreen(onLogin: (t, _) => token = t, logIn: logIn),
       ),
     );
   }

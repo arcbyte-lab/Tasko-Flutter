@@ -2,10 +2,11 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' show ClientException;
 
+import 'account/change_password_page.dart';
 import 'auth/login_screen.dart';
+import 'auth/session_cubit.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/appearance_cubit.dart';
 import 'core/toast.dart';
@@ -44,79 +45,83 @@ bool toastError(OverlayState? overlay, Object error) {
   return true;
 }
 
-/// Login, or home once a token is stored.
+/// The screen for the session (v2-B6): login, the password change a user
+/// must make first, or the shell.
 class TaskoApp extends StatefulWidget {
-  const TaskoApp({super.key});
+  const TaskoApp({super.key, this.session});
+
+  /// Tests pass one built on a fake; the app builds its own on Tasko-API.
+  final SessionCubit? session;
 
   @override
   State<TaskoApp> createState() => _TaskoAppState();
 }
 
 class _TaskoAppState extends State<TaskoApp> {
-  static const _storage = FlutterSecureStorage();
-  static const _key = 'token';
-
-  /// Null while the stored token is read.
-  bool? _ready;
-  HttpTasksApi? _api;
+  late final SessionCubit _session =
+      widget.session ??
+      (SessionCubit(
+        apiFor: (token, session) => HttpTasksApi(
+          token,
+          onUnauthorized: session.unauthorized,
+          onPasswordChangeRequired: session.passwordChangeRequired,
+        ),
+      )..start());
 
   @override
-  void initState() {
-    super.initState();
-    _storage.read(key: _key).then((token) {
-      setState(() {
-        _ready = true;
-        _api = token == null ? null : _apiFor(token);
-      });
-    });
-  }
-
-  HttpTasksApi _apiFor(String token) =>
-      HttpTasksApi(token, onUnauthorized: _forget);
-
-  Future<void> _login(String token) async {
-    await _storage.write(key: _key, value: token);
-    setState(() => _api = _apiFor(token));
-  }
-
-  Future<void> _forget() async {
-    await _storage.delete(key: _key);
-    _navigator.currentState?.popUntil((r) => r.isFirst); // open sheets too
-    if (mounted) setState(() => _api = null);
+  void dispose() {
+    if (widget.session == null) _session.close();
+    super.dispose();
   }
 
   Future<void> _logOut() async {
-    final api = _api;
-    await _forget();
-    await api?.logout().catchError((_) {}); // the token is gone here anyway
+    final api = _session.state.api;
+    await _session.forget();
+    // The token is gone here anyway.
+    if (api is HttpTasksApi) await api.logout().catchError((_) {});
   }
 
   @override
   Widget build(BuildContext context) {
-    final api = _api;
-    return MaterialApp(
-      title: 'Tasko',
-      debugShowCheckedModeBanner: false,
-      // System follows the phone, live: MaterialApp picks darkTheme or
-      // lightTheme from the platform brightness and rebuilds when it changes.
-      theme: lightTheme,
-      darkTheme: darkTheme,
-      themeMode: context.watch<AppearanceCubit>().state,
-      // v2 is the base theme for every screen (v2-B4); the v1 screens that
-      // are left wrap themselves in V1Screen until their feature restyles them.
-      navigatorKey: _navigator,
-      home: _ready == null
-          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
-          : api == null
-          ? LoginScreen(onLogin: _login)
-          : RepositoryProvider<TasksApi>.value(
-              key: ValueKey(api.token),
-              value: api,
+    return BlocProvider.value(
+      value: _session,
+      child: BlocConsumer<SessionCubit, SessionState>(
+        // Leaving the shell closes whatever is open over it, sheets too.
+        listenWhen: (a, b) =>
+            a.status == SessionStatus.loggedIn &&
+            b.status != SessionStatus.loggedIn,
+        listener: (_, _) => _navigator.currentState?.popUntil((r) => r.isFirst),
+        builder: (context, session) => MaterialApp(
+          title: 'Tasko',
+          debugShowCheckedModeBanner: false,
+          // System follows the phone, live: MaterialApp picks darkTheme or
+          // lightTheme from the platform brightness and rebuilds on change.
+          theme: lightTheme,
+          darkTheme: darkTheme,
+          themeMode: context.watch<AppearanceCubit>().state,
+          // v2 is the base theme for every screen (v2-B4); the v1 screens
+          // that are left wrap themselves in V1Screen until restyled.
+          navigatorKey: _navigator,
+          home: switch (session.status) {
+            SessionStatus.reading => const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            ),
+            SessionStatus.loggedOut => LoginScreen(onLogin: _session.loggedIn),
+            SessionStatus.mustChangePassword => ChangePasswordPage(
+              onChange: _session.changePassword,
+              onLogOut: _logOut,
+            ),
+            SessionStatus.loggedIn => RepositoryProvider<TasksApi>.value(
+              key: ValueKey(_session.token),
+              value: session.api!,
               child: BlocProvider(
-                create: (_) => HomeCubit(api)..load(),
+                create: (_) => HomeCubit(session.api!)..load(),
                 child: AppShell(onLogOut: _logOut),
               ),
             ),
+          },
+        ),
+      ),
     );
   }
 }
