@@ -92,7 +92,7 @@ void main() {
         TaskRow(task: task(), now: now, onTap: () {}, assignee: ana),
       );
       expect(find.text('A'), findsOneWidget);
-      expect(fillOf(tester, avatar()), AppColors.light.tintSlateBg);
+      expect(fillOf(tester, avatar()), AppColors.light.iconDefault);
       await pump(tester, TaskRow(task: task(), now: now, onTap: () {}));
       expect(find.byIcon(Icons.person_outline), findsOneWidget);
     },

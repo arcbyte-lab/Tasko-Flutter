@@ -103,6 +103,16 @@ class HomeState {
           today,
         );
 
+  /// Whether the workbench card shows: some task is assigned to the viewer,
+  /// is their personal one, or was created by them (owner, 2026-12-03).
+  bool get hasWork =>
+      user != null &&
+      tasksByTab.entries.any(
+        (e) => e.value.any(
+          (t) => t.creatorId == user!.id || isMine(t, e.key, user!.id),
+        ),
+      );
+
   /// The tab [t] lives in: the active one, except in "my tasks".
   TaskTab? tabOf(Task t) {
     for (final MapEntry(key: tab, value: list) in tasksByTab.entries) {
@@ -429,7 +439,9 @@ class HomeCubit extends Cubit<HomeState> {
   void changeWeek(int delta) {
     final w = state.week;
     final week = DateTime(w.year, w.month, w.day + 7 * delta);
-    emit(state.copyWith(week: week, month: DateTime(week.year, week.month)));
+    // The month the week unfolds to: its Thursday's, as the header names it.
+    final thu = DateTime(week.year, week.month, week.day + 3);
+    emit(state.copyWith(week: week, month: DateTime(thu.year, thu.month)));
   }
 
   void openMonth() => emit(state.copyWith(monthOpen: true));

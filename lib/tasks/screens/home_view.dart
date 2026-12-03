@@ -145,7 +145,7 @@ class HomeView extends StatelessWidget {
                 ],
               ],
             ),
-            if (!state.loading && !state.failed)
+            if (!state.loading && !state.failed && state.hasWork)
               Positioned(
                 left: 15,
                 right: 15,

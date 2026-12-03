@@ -232,6 +232,10 @@ void main() {
     cubit.changeWeek(-2);
     expect(cubit.state.week, DateTime(2026, 10, 19));
     expect(cubit.state.month, DateTime(2026, 10));
+    // Sep 28 - Oct 4: its Thursday is Oct 1, so the week is October's.
+    cubit.changeWeek(-3);
+    expect(cubit.state.week, DateTime(2026, 9, 28));
+    expect(cubit.state.month, DateTime(2026, 10));
   });
 
   test('folding to a week: the selected day, else today, else the first', () {

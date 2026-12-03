@@ -155,6 +155,7 @@ void main() {
         }
         expect(find.text('No tasks here'), findsOneWidget);
         expect(find.text('Tap + to add one'), findsOneWidget);
+        expect(find.byType(WorkbenchCard), findsNothing, reason: 'no work');
       });
 
       testWidgets('home ! my-workbench: the counts, the chips, no calendar', (

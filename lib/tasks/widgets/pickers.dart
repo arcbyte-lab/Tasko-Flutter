@@ -592,13 +592,7 @@ class MemberRow extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: Row(
           children: [
-            UserAvatar(
-              user,
-              mine: isMe,
-              size: 32,
-              tone: AvatarTone.blue,
-              label: isMe ? 'Me' : null,
-            ),
+            UserAvatar(user, mine: isMe, size: 32, label: isMe ? 'Me' : null),
             SizedBox(width: 12),
             Expanded(
               child: Column(

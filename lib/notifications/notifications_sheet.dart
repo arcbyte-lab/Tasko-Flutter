@@ -220,7 +220,7 @@ class _Row extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          UserAvatar(n.actor, tone: AvatarTone.blue),
+          UserAvatar(n.actor),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
