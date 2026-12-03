@@ -19,6 +19,7 @@ class FixtureTasksApi implements TasksApi {
     required DateTime today,
     String viewer = 'mira',
   }) : _json = json,
+       _now = today,
        _today = DateTime(today.year, today.month, today.day) {
     _meId = idOf('users', viewer);
     for (final t in _list('tasks')) {
@@ -53,6 +54,9 @@ class FixtureTasksApi implements TasksApi {
 
   final Map<String, dynamic> _json;
   final DateTime _today;
+
+  /// [today] with its time: "hours ago" count back from it.
+  final DateTime _now;
   late final int _meId;
   final _tasks = <int, Task>{};
 
@@ -422,7 +426,7 @@ class FixtureTasksApi implements TasksApi {
     final projectId = n['project'] as int?;
     String name(String kind, int? id) =>
         _list(kind).firstWhere((r) => r['id'] == id)['name'] as String;
-    final createdAt = DateTime.now().subtract(
+    final createdAt = _now.subtract(
       Duration(hours: n['hoursAgo'] as int? ?? 0),
     );
     return AppNotification(

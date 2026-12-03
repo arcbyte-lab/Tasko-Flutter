@@ -260,17 +260,19 @@ String relativeTime(DateTime then, DateTime now) {
   return shortDate(then, now);
 }
 
-/// A notification's time: "5m ago" and "2h ago" today, then "yesterday",
-/// then the short date.
-String notificationTime(DateTime then, DateTime now) {
+/// A notification's group in the sheet (0038): TODAY, YESTERDAY, then
+/// "MON, OCT 5".
+String notificationDay(DateTime then, DateTime now) {
   final days = dateOnly(now).difference(dateOnly(then)).inDays;
-  if (days == 0) {
-    final d = now.difference(then);
-    return d.inHours < 1 ? '${d.inMinutes}m ago' : '${d.inHours}h ago';
-  }
-  if (days == 1) return 'yesterday';
-  return shortDate(then, now);
+  if (days == 0) return 'TODAY';
+  if (days == 1) return 'YESTERDAY';
+  return '${weekdayShort[then.weekday - 1]}, ${shortDate(then, now)}'
+      .toUpperCase();
 }
+
+/// The time of day, "09:12".
+String clockTime(DateTime t) =>
+    '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
 /// The viewer may create a project in [tab]: a division they are an admin
 /// or supervisor of (arcbyte decision 0010).

@@ -292,12 +292,13 @@ void main() {
     );
   });
 
-  test('notification time', () {
+  test('a notification’s group and time (0038)', () {
     final at = DateTime(2026, 10, 7, 10);
-    expect(notificationTime(DateTime(2026, 10, 7, 9, 55), at), '5m ago');
-    expect(notificationTime(DateTime(2026, 10, 7, 0, 30), at), '9h ago');
-    expect(notificationTime(DateTime(2026, 10, 6, 23), at), 'yesterday');
-    expect(notificationTime(DateTime(2026, 10, 5, 12), at), 'Oct 5');
+    expect(notificationDay(DateTime(2026, 10, 7, 0, 30), at), 'TODAY');
+    expect(notificationDay(DateTime(2026, 10, 6, 23), at), 'YESTERDAY');
+    expect(notificationDay(DateTime(2026, 10, 5, 12), at), 'MON, OCT 5');
+    expect(notificationDay(DateTime(2025, 12, 30), at), 'TUE, DEC 30, 2025');
+    expect(clockTime(DateTime(2026, 10, 7, 9, 5)), '09:05');
   });
 
   test('who can create projects and manage members (0010)', () {

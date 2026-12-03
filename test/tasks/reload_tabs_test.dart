@@ -49,7 +49,7 @@ void main() {
     await tester.tap(find.byTooltip('Notifications, unread'));
     await tester.pumpAndSettle();
     await api.createProject(1, 'Launch');
-    await tester.pageBack();
+    await tester.tapAt(const Offset(10, 10)); // the sheet's scrim
     await tester.pumpAndSettle();
 
     expect(find.text('Launch'), findsOneWidget);

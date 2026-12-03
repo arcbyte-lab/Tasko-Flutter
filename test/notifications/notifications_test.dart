@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/notifications/notifications_cubit.dart';
+import 'package:tasko/notifications/notifications_sheet.dart';
 import 'package:tasko/tasks/fixture_tasks_api.dart';
 import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/http_tasks_api.dart' show ApiException;
@@ -13,8 +14,10 @@ import 'package:tasko/tasks/tasks_api.dart';
 
 import '../fixture.dart';
 
+/// The notifications sheet (v2-B11, 0038, frame `home ! notifications-sheet`)
+/// on the variants, and what a row opens (v2-B9).
 void main() {
-  final now = DateTime(2026, 10, 7, 10);
+  final now = DateTime(2026, 10, 7, 10); // a Wednesday
 
   group('cubit', () {
     late NotificationsCubit cubit;
@@ -24,11 +27,15 @@ void main() {
       await cubit.load();
     });
 
-    test('Mira’s four, newest first, two unread (v2-A6)', () {
+    AppNotification row(String id) =>
+        cubit.state!.firstWhere((n) => n.id == id);
+
+    test('Mira’s five, newest first, two unread (v2-A6, v2-B11)', () {
       final list = cubit.state!;
       expect(list.map((n) => n.text), [
         'Ana assigned you Prepare the sprint demo',
         'Budi sent Check the onboarding screenshots for review',
+        'Ana rejected Fix navbar on mobile',
         'Ana approved Set up analytics',
         'Ana added you to tasko-app',
       ]);
@@ -39,13 +46,11 @@ void main() {
       expect(cubit.state!.map((n) => (n.taskId, n.projectId)), [
         (api.idOf('tasks', 'web-tomorrow'), null),
         (api.idOf('tasks', 'web-to-review'), null),
+        (api.idOf('tasks', 'web-in-progress'), null),
         (api.idOf('tasks', 'web-done'), null),
         (null, api.idOf('projects', 'tasko-app')),
       ]);
     });
-
-    AppNotification row(String id) =>
-        cubit.state!.firstWhere((n) => n.id == id);
 
     test('a task row gives its task, fetched fresh, and is marked read '
         '(0038)', () async {
@@ -84,9 +89,9 @@ void main() {
 
   late HomeCubit home;
 
-  /// Home as Mira, with the notifications screen open from the bell.
+  /// Home as Mira, with the sheet open from the bell.
   Future<void> openBell(WidgetTester tester, {FixtureTasksApi? api}) async {
-    tester.view.physicalSize = const Size(393 * 3, 852 * 3);
+    tester.view.physicalSize = const Size(393 * 3, 1400 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final fixture = api ?? fixtureApi(today: now);
@@ -108,6 +113,115 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// The sheet alone, given `now`, so its day groups don't follow the clock.
+  Future<void> pumpSheet(
+    WidgetTester tester,
+    ThemeData theme, {
+    String viewer = 'mira',
+  }) async {
+    tester.view.physicalSize = const Size(393 * 3, 1400 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final api = fixtureApi(today: now, viewer: viewer);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: BlocProvider(
+              create: (_) => NotificationsCubit(api)..load(),
+              child: NotificationsSheet(api: api, now: now),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  bool enabled(WidgetTester tester, String label) =>
+      tester
+          .widget<Semantics>(
+            find
+                .ancestor(
+                  of: find.text(label),
+                  matching: find.byWidgetPredicate(
+                    (w) => w is Semantics && (w.properties.button ?? false),
+                  ),
+                )
+                .first,
+          )
+          .properties
+          .enabled ??
+      false;
+
+  for (final (mode, theme) in [('dark', darkTheme), ('light', lightTheme)]) {
+    group(mode, () {
+      testWidgets('rows under TODAY, YESTERDAY and their dates, with times; '
+          'unread ones marked', (tester) async {
+        await pumpSheet(tester, theme);
+        expect(find.text('NOTIFICATIONS'), findsOneWidget);
+        for (final day in ['TODAY', 'YESTERDAY', 'MON, OCT 5', 'FRI, OCT 2']) {
+          expect(find.text(day), findsOneWidget, reason: day);
+        }
+        expect(find.text('09:00'), findsOneWidget); // an hour ago
+        expect(find.text('Ana rejected Fix navbar on mobile'), findsOneWidget);
+        expect(find.byKey(const Key('unread')), findsNWidgets(2));
+        expect(enabled(tester, 'Mark all read'), isTrue);
+        expect(find.text('Load more'), findsNothing, reason: 'five rows');
+      });
+
+      testWidgets('Mark all read clears every mark and greys itself', (
+        tester,
+      ) async {
+        await pumpSheet(tester, theme);
+        await tester.tap(find.text('Mark all read'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('unread')), findsNothing);
+        expect(enabled(tester, 'Mark all read'), isFalse);
+      });
+
+      testWidgets('empty: says so, nothing to mark', (tester) async {
+        await pumpSheet(tester, theme, viewer: 'indra');
+        expect(find.text('No notifications'), findsOneWidget);
+        expect(enabled(tester, 'Mark all read'), isFalse);
+      });
+
+      testWidgets('Load more shows the next page, then goes', (tester) async {
+        await pumpSheet(tester, theme, viewer: 'ana');
+        final list = find.byType(Scrollable).last;
+        // Ana's 11th and 12th (web-overdue, web-in-progress) are page two.
+        final eleventh = find.textContaining('Fix the broken sign-up link');
+        final twelfth = find.textContaining('Fix navbar on mobile');
+        await tester.scrollUntilVisible(
+          find.text('Load more'),
+          200,
+          scrollable: list,
+        );
+        expect(eleventh, findsNothing);
+        await tester.tap(find.text('Load more'));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(twelfth, 200, scrollable: list);
+        expect(eleventh, findsOneWidget);
+        expect(find.text('Load more'), findsNothing);
+      });
+    });
+  }
+
+  testWidgets('the bell opens the sheet over Home; closing it after Mark '
+      'all read clears the dot', (tester) async {
+    await openBell(tester);
+    expect(find.byType(NotificationsSheet), findsOneWidget);
+    await tester.tap(find.text('Mark all read'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 10)); // the scrim
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationsSheet), findsNothing);
+    expect(find.byTooltip('Notifications'), findsOneWidget);
+    expect(find.byTooltip('Notifications, unread'), findsNothing);
+  });
+
   testWidgets('a task row opens the task’s detail (0038)', (tester) async {
     await openBell(tester);
     await tester.tap(find.text('Ana assigned you Prepare the sprint demo'));
@@ -122,7 +236,7 @@ void main() {
     await openBell(tester);
     await tester.tap(find.text('Ana added you to tasko-app'));
     await tester.pumpAndSettle();
-    expect(find.text('mark all read'), findsNothing);
+    expect(find.byType(NotificationsSheet), findsNothing);
     expect(home.state.activeTab?.name, 'tasko-app');
   });
 
@@ -134,28 +248,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('You can no longer open this task'), findsOneWidget);
     expect(find.byType(TaskDetailPage), findsNothing);
-    expect(find.text('mark all read'), findsOneWidget);
+    expect(find.byType(NotificationsSheet), findsOneWidget);
     await tester.pump(const Duration(seconds: 3)); // the toast leaves
-  });
-
-  testWidgets('the bell opens notifications; going back clears the dot', (
-    tester,
-  ) async {
-    await openBell(tester);
-    expect(find.text('NEW'), findsOneWidget);
-    expect(find.text('EARLIER'), findsOneWidget);
-    expect(find.text('Ana added you to tasko-app'), findsOneWidget);
-
-    await tester.tap(find.text('mark all read'));
-    await tester.pumpAndSettle();
-    expect(find.text('NEW'), findsNothing);
-    final markAll = find.widgetWithText(TextButton, 'mark all read');
-    expect(tester.widget<TextButton>(markAll).onPressed, isNull);
-
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Notifications'), findsOneWidget);
-    expect(find.byTooltip('Notifications, unread'), findsNothing);
   });
 }
 
