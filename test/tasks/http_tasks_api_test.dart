@@ -238,6 +238,76 @@ void main() {
     expect(task.proofRule, isNull);
   });
 
+  group('session (v2-B3)', () {
+    var mustChange = 0;
+    HttpTasksApi session() => HttpTasksApi(
+      'tok',
+      baseUrl: 'https://api.test',
+      onUnauthorized: () => unauthorized++,
+      onPasswordChangeRequired: () => mustChange++,
+      client: MockClient((req) async {
+        sent.add(req);
+        return reply(req);
+      }),
+    );
+    setUp(() => mustChange = 0);
+
+    test('changePassword sends current and new', () async {
+      reply = (_) => http.Response('', 204);
+      await session().changePassword('password', 'new-password');
+      expect(sent.single.method, 'POST');
+      expect(sent.single.url.toString(), 'https://api.test/me/password');
+      expect(jsonDecode(sent.single.body), {
+        'current': 'password',
+        'new': 'new-password',
+      });
+    });
+
+    test('a wrong current password throws its message and does not log '
+        'out', () async {
+      reply = (_) => http.Response('The current password is wrong', 401);
+      await expectLater(
+        session().changePassword('nope', 'new-password'),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.status, 'status', 401)
+              .having((e) => e.message, 'message', contains('wrong')),
+        ),
+      );
+      expect(unauthorized, 0);
+    });
+
+    test('403 password_change_required calls the hook and throws with the '
+        'code', () async {
+      reply = (_) =>
+          http.Response(jsonEncode({'error': 'password_change_required'}), 403);
+      await expectLater(
+        session().myTabs(),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.code,
+            'code',
+            'password_change_required',
+          ),
+        ),
+      );
+      expect(mustChange, 1);
+      expect(unauthorized, 0);
+    });
+
+    test('a plain 403 does not', () async {
+      reply = (_) => http.Response('Only the owner can do that', 403);
+      await expectLater(session().myTabs(), throwsA(isA<ApiException>()));
+      expect(mustChange, 0);
+    });
+
+    test('any other 401 still logs out', () async {
+      reply = (_) => http.Response('Unauthorized', 401);
+      await expectLater(session().myTabs(), throwsA(isA<ApiException>()));
+      expect(unauthorized, 1);
+    });
+  });
+
   test('tabs carry the viewer’s role', () async {
     reply = (_) => http.Response(
       jsonEncode([

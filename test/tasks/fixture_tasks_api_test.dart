@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tasko/tasks/http_tasks_api.dart' show ApiException;
 import 'package:tasko/tasks/models.dart';
 
 import '../fixture.dart';
@@ -67,6 +68,21 @@ void main() {
       isTrue,
     );
     expect((await fixtureApi(today: today).me()).mustChangePassword, isFalse);
+  });
+
+  test('Hana changes her password with the server’s checks', () async {
+    final api = fixtureApi(today: today, viewer: 'hana');
+    await expectLater(
+      api.changePassword('wrong', 'new-password'),
+      throwsA(isA<ApiException>().having((e) => e.status, 'status', 401)),
+    );
+    await expectLater(
+      api.changePassword('password', 'short'),
+      throwsA(isA<ApiException>().having((e) => e.status, 'status', 400)),
+    );
+    expect((await api.me()).mustChangePassword, isTrue);
+    await api.changePassword('password', 'new-password');
+    expect((await api.me()).mustChangePassword, isFalse);
   });
 
   test('division members carry join dates; Ana is the first lead', () async {

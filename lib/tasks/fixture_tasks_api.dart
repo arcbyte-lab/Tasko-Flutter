@@ -173,7 +173,38 @@ class FixtureTasksApi implements TasksApi {
   ];
 
   @override
-  Future<User> me() async => _user(_meId);
+  Future<User> me() async {
+    final u = _user(_meId);
+    return _passwordChanged
+        ? User(id: u.id, name: u.name, email: u.email, avatar: u.avatar)
+        : u;
+  }
+
+  var _passwordChanged = false;
+
+  /// Every seeded user's password is "password"; the server's checks (v2-A4).
+  @override
+  Future<void> changePassword(String current, String newPassword) async {
+    if (current != (_passwordChanged ? _password : 'password')) {
+      throw const ApiException(401, 'The current password is wrong');
+    }
+    if (newPassword.length < 8) {
+      throw const ApiException(
+        400,
+        'the new password needs at least 8 characters',
+      );
+    }
+    if (newPassword == current) {
+      throw const ApiException(
+        400,
+        'the new password must differ from the current one',
+      );
+    }
+    _password = newPassword;
+    _passwordChanged = true;
+  }
+
+  String? _password;
 
   @override
   Future<List<TaskTab>> myTabs() async => _myTabs();
