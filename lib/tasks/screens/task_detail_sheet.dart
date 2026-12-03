@@ -337,7 +337,7 @@ class TaskDetailView extends StatelessWidget {
                   onTap: onProof,
                   value: Text(
                     detail?.proof?.url ??
-                        (task.requiredProofType == null ? 'none' : 'required'),
+                        (task.proofRule == null ? 'none' : 'required'),
                     style: const TextStyle(fontSize: 15),
                   ),
                 ),
