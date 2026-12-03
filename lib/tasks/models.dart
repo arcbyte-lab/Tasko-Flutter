@@ -301,6 +301,54 @@ class TaskTab {
 
 enum ProjectStatus { planning, inProgress, completed, cancelled, archived }
 
+/// What Duplicate copies besides the tasks (0029).
+enum CopyMode {
+  /// Only the tasks; the cloner is the only member, tasks unassigned.
+  tasks,
+
+  /// The tasks and the team with their roles; tasks unassigned.
+  team,
+
+  /// As [team], and each task keeps its assignee and reviewer.
+  assignees,
+}
+
+/// Info (`GET /projects/:id`, v2-A13): the project, who runs it, and its
+/// top-level live tasks by status.
+class ProjectInfo {
+  const ProjectInfo({
+    required this.id,
+    required this.name,
+    required this.status,
+    this.description,
+    this.dueDate,
+    required this.divisionName,
+    this.owner,
+    this.personInCharge,
+    required this.memberCount,
+    required this.counts,
+  });
+
+  final int id;
+  final String name;
+  final ProjectStatus status;
+  final String? description;
+
+  /// A day, no time.
+  final DateTime? dueDate;
+  final String divisionName;
+  final User? owner;
+  final User? personInCharge;
+  final int memberCount;
+
+  /// Waiting, in progress, review and done; sub-tasks and archived tasks
+  /// don't count (owner, 2026-12-03).
+  final Map<TaskStatus, int> counts;
+
+  int get total => counts.values.fold(0, (a, b) => a + b);
+  int get done => counts[TaskStatus.done] ?? 0;
+}
+
 class User {
   const User({
     required this.id,

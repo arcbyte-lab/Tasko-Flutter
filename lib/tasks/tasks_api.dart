@@ -90,6 +90,33 @@ abstract interface class TasksApi {
     List<NewMember> members = const [],
   });
 
+  /// Info for [project] (v2-A13): any member may read it.
+  Future<ProjectInfo> projectInfo(TaskTab project);
+
+  /// Edit project (v2-A13): the owner and a PIC change the name, the
+  /// description and the due date (a day). Null [dueDate] keeps it unless
+  /// [clearDueDate]. A cancelled project throws 409.
+  Future<ProjectInfo> updateProject(
+    TaskTab project, {
+    String? name,
+    String? description,
+    DateTime? dueDate,
+    bool clearDueDate = false,
+  });
+
+  /// Duplicate (v2-A14, 0029): a division lead copies [project]; the copy's
+  /// tab, owned by the viewer.
+  Future<TaskTab> duplicateProject(
+    TaskTab project, {
+    required String name,
+    String? description,
+    DateTime? dueDate,
+    required CopyMode copy,
+  });
+
+  /// Cancel (v2-A14, 0029): the owner only. It leaves `myTabs`.
+  Future<void> cancelProject(TaskTab project);
+
   /// Up to 20 active users whose name or email contains [q], for the member
   /// picker.
   Future<List<User>> searchUsers(String q);
@@ -621,6 +648,44 @@ class FakeTasksApi implements TasksApi {
     ];
     return _mine(tab);
   }
+
+  @override
+  Future<ProjectInfo> projectInfo(TaskTab project) async => ProjectInfo(
+    id: project.id,
+    name: project.name,
+    status: ProjectStatus.inProgress,
+    divisionName: tech.name,
+    owner: _me,
+    memberCount: _members[project]?.length ?? 1,
+    counts: const {},
+  );
+
+  @override
+  Future<ProjectInfo> updateProject(
+    TaskTab project, {
+    String? name,
+    String? description,
+    DateTime? dueDate,
+    bool clearDueDate = false,
+  }) async {
+    final i = _tabs.indexOf(project);
+    if (name == null || i < 0) return projectInfo(project);
+    _tabs[i] = TaskTab(project.kind, project.id, name);
+    return projectInfo(_tabs[i]);
+  }
+
+  @override
+  Future<TaskTab> duplicateProject(
+    TaskTab project, {
+    required String name,
+    String? description,
+    DateTime? dueDate,
+    required CopyMode copy,
+  }) =>
+      createProject(tech.id, name, description: description, dueDate: dueDate);
+
+  @override
+  Future<void> cancelProject(TaskTab project) async => _tabs.remove(project);
 
   @override
   Future<List<User>> searchUsers(String q) async {
