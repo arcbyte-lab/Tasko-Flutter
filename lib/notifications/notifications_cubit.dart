@@ -17,6 +17,18 @@ class NotificationsCubit extends Cubit<List<AppNotification>?> {
     await load();
   }
 
+  /// What [n] is about (0038): marks it read, then gives its task, fetched
+  /// fresh, or its project's id. Both null for a type with no target.
+  /// Throws [ApiException] when the viewer can no longer open the task.
+  Future<({Task? task, int? projectId})> open(AppNotification n) async {
+    await markRead(n);
+    final id = n.taskId;
+    return (
+      task: id == null ? null : await _api.task(id),
+      projectId: n.projectId,
+    );
+  }
+
   Future<void> markAllRead() async {
     await _api.markAllRead();
     await load();

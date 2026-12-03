@@ -152,15 +152,15 @@ class FixtureTasksApi implements TasksApi {
   /// project counts: its tasks still open, read-only (0029).
   TaskTab _tabOf(Task t) {
     if (t.personal) return TaskTab.private;
+    return _allTabs().firstWhere((x) => _holds(x, t));
+  }
+
+  /// [tab] is where team task [t] lives.
+  bool _holds(TaskTab tab, Task t) {
     final place = _place[t.parentId ?? t.id]!;
-    final tabs = _allTabs();
     return place.project != null
-        ? tabs.firstWhere(
-            (x) => x.kind == TabKind.project && x.id == place.project,
-          )
-        : tabs.firstWhere(
-            (x) => x.kind == TabKind.division && x.id == place.division,
-          );
+        ? tab.kind == TabKind.project && tab.id == place.project
+        : tab.kind == TabKind.division && tab.id == place.division;
   }
 
   /// Every tab the viewer belongs to, cancelled projects included.
@@ -386,9 +386,15 @@ class FixtureTasksApi implements TasksApi {
     _tasks.remove(task.id);
   }
 
+  /// As the server: 404 for no such task, 403 outside the viewer's tabs.
   @override
-  Future<Task> task(int id) async =>
-      _tasks[id] ?? (throw const ApiException(404, 'Task not found'));
+  Future<Task> task(int id) async {
+    final t = _tasks[id] ?? (throw const ApiException(404, 'Task not found'));
+    if (!_allTabs().any((x) => _holds(x, t))) {
+      throw const ApiException(403, 'Forbidden');
+    }
+    return t;
+  }
 
   @override
   Future<List<User>> searchUsers(String q) async {

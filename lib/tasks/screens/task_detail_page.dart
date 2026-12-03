@@ -262,8 +262,12 @@ class _TopBar extends StatelessWidget {
       child: Row(
         spacing: 6,
         children: [
-          BackPill(onBack, label: from),
-          const Spacer(),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: BackPill(onBack, label: from),
+            ),
+          ),
           if (d != null && d.proofs.isNotEmpty)
             RoundButton(
               icon: Icons.upload_file_outlined,

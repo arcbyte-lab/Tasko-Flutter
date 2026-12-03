@@ -331,6 +331,18 @@ class HomeCubit extends Cubit<HomeState> {
     await _refresh(tab);
   }
 
+  /// Home on project [id]'s chip, from a notification (0038). False when the
+  /// viewer no longer has that project.
+  Future<bool> showProject(int id) async {
+    final tab = state.tabs
+        .where((t) => t.kind == TabKind.project && t.id == id)
+        .firstOrNull;
+    if (tab == null) return false;
+    if (state.workspaceOpen) closeWorkspace();
+    await selectTab(tab);
+    return true;
+  }
+
   /// Fetches the tab list again after a project was joined, left or
   /// re-roled. Known tabs keep their tasks; new ones are loaded; every tab's
   /// members are fetched again. If the active tab is gone, the first shows.

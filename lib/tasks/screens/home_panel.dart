@@ -187,10 +187,15 @@ class HomePanel extends StatelessWidget {
               onHoldProject: (project, chip) =>
                   openProjectMenu(context, state, project, chip),
               onNotifications: () async {
-                await openNotifications(context);
+                final project = await openNotifications(context);
                 // Someone may have added the viewer to a project (decision 0010).
                 await cubit.reloadTabs();
                 await cubit.reload();
+                if (project != null &&
+                    !await cubit.showProject(project) &&
+                    context.mounted) {
+                  showToast(context, 'You are no longer in that project');
+                }
               },
               onOpen: (task) => _openTask(context, state, task),
             ),
