@@ -79,11 +79,10 @@ List<CreateAction> createActions(BuildContext context, HomeState state) {
   ];
 }
 
-/// A held project chip's menu (B40), narrowed by role: Edit for the owner
-/// and person in charge (A20), Duplicate for the division's leads and
-/// Cancel for the owner (0029); Open info and Open team for every member.
-/// No Gantt in v2 (0031). Phase 5 (B49-B53) brings the info, duplicate,
-/// edit and cancel sheets.
+/// A held project chip's menu (B40), narrowed by role (owner, 2026-12-03):
+/// Open info and Open team for every member, Edit for the owner and person
+/// in charge, Duplicate for the division's leads and Cancel for the owner
+/// (0029). No Gantt in v2 (0031). Each opens its v2 sheet (B19, B20).
 Future<void> openProjectMenu(
   BuildContext context,
   HomeState state,
@@ -91,7 +90,19 @@ Future<void> openProjectMenu(
   Rect chip,
 ) {
   final cubit = context.read<HomeCubit>();
-  void soon(String what) => showToast(context, '$what comes with phase 5');
+  final api = context.read<TasksApi>();
+  final meId = state.user!.id;
+
+  /// Info for a sheet; a failure toasts and resolves to null.
+  Future<ProjectInfo?> info() async {
+    try {
+      return await api.projectInfo(project);
+    } catch (_) {
+      if (context.mounted) showToast(context, "Couldn't load the project");
+      return null;
+    }
+  }
+
   return showProjectMenu(
     context,
     chip: chip,
@@ -101,20 +112,39 @@ Future<void> openProjectMenu(
         icon: Icons.info_outline,
         label: 'Open info',
         danger: false,
-        onTap: () => soon('Project info'),
+        onTap: () async {
+          final i = await info();
+          if (i == null || !context.mounted) return;
+          await showProjectInfoSheet(
+            context,
+            info: i,
+            today: state.today,
+            meId: meId,
+            onTeam: () => _openTeam(context, project, meId),
+          );
+        },
       ),
       (
         icon: Icons.group_outlined,
         label: 'Open team',
         danger: false,
-        onTap: () => _openTeam(context, project, state.user!.id),
+        onTap: () => _openTeam(context, project, meId),
       ),
       if (canDuplicateProject(project, state.tabs))
         (
           icon: Icons.copy_outlined,
           label: 'Duplicate project',
           danger: false,
-          onTap: () => soon('Duplicate project'),
+          onTap: () async {
+            final copy = await showDuplicateProjectSheet(
+              context,
+              api: api,
+              project: project,
+              today: state.today,
+            );
+            // The copy's chip is selected (0029).
+            if (copy != null) await cubit.addTab(copy);
+          },
         ),
       if (canEditProject(project))
         (
@@ -122,24 +152,15 @@ Future<void> openProjectMenu(
           label: 'Edit project',
           danger: false,
           onTap: () async {
-            final api = context.read<TasksApi>();
-            final ProjectInfo info;
-            try {
-              info = await api.projectInfo(project);
-            } catch (_) {
-              if (context.mounted) {
-                showToast(context, "Couldn't load the project");
-              }
-              return;
-            }
-            if (!context.mounted) return;
+            final i = await info();
+            if (i == null || !context.mounted) return;
             final saved = await showEditProjectSheet(
               context,
               api: api,
               project: project,
-              info: info,
+              info: i,
               today: state.today,
-              onTeam: () => _openTeam(context, project, state.user!.id),
+              onTeam: () => _openTeam(context, project, meId),
             );
             // A new name shows on the chip.
             if (saved != null) await cubit.reloadTabs();
@@ -150,7 +171,19 @@ Future<void> openProjectMenu(
           icon: Icons.cancel_outlined,
           label: 'Cancel project',
           danger: true,
-          onTap: () => soon('Cancel project'),
+          onTap: () async {
+            final i = await info();
+            if (i == null || !context.mounted) return;
+            if (!await showCancelProjectSheet(context, info: i)) return;
+            try {
+              // It leaves Home; Home moves off it if it was open.
+              await cubit.cancelProject(project);
+            } catch (_) {
+              if (context.mounted) {
+                showToast(context, "Couldn't cancel the project");
+              }
+            }
+          },
         ),
     ],
   );

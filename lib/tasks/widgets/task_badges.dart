@@ -128,9 +128,13 @@ class PriorityBadge extends StatelessWidget {
 }
 
 class StatusBadge extends StatelessWidget {
-  const StatusBadge(this.status, {super.key});
+  const StatusBadge(this.status, {super.key, this.text});
 
   final TaskStatus status;
+
+  /// In place of the status's own label: "Waiting 9" on Info, "Planning"
+  /// for a project (v2-B20).
+  final String? text;
 
   // To do reads like waiting, as in the app's TASK_DETAIL_STATUS_MAP.
   static final _light = {
@@ -209,7 +213,7 @@ class StatusBadge extends StatelessWidget {
     final map = dark ? _dark : _light;
     final l = map[status == TaskStatus.todo ? TaskStatus.waiting : status]!;
     return _Badge(
-      label: label(status),
+      label: text ?? label(status),
       fill: l.fill,
       border: l.border,
       text: l.text,
