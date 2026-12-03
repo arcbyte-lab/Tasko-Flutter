@@ -26,22 +26,25 @@ Future<void> openRepeating(
         child: Builder(
           builder: (context) {
             final cubit = context.read<RepeatingCubit>();
+            // v1 until Recurring (F8) replaces it.
             return BlocBuilder<RepeatingCubit, List<RepeatingSeries>?>(
-              builder: (context, series) => RepeatingView(
-                tab: tab,
-                series: series,
-                members: members,
-                today: today,
-                onNew: () async {
-                  await onNew(context);
-                  await cubit.load();
-                },
-                onOpen: onOpen == null
-                    ? null
-                    : (series) async {
-                        await onOpen(context, series);
-                        await cubit.load();
-                      },
+              builder: (context, series) => V1Screen(
+                RepeatingView(
+                  tab: tab,
+                  series: series,
+                  members: members,
+                  today: today,
+                  onNew: () async {
+                    await onNew(context);
+                    await cubit.load();
+                  },
+                  onOpen: onOpen == null
+                      ? null
+                      : (series) async {
+                          await onOpen(context, series);
+                          await cubit.load();
+                        },
+                ),
               ),
             );
           },

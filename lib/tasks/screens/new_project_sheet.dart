@@ -24,7 +24,8 @@ Future<TaskTab?> showNewProjectSheet(
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
   ),
-  builder: (_) => NewProjectForm(api: api, divisions: divisions, today: today),
+  builder: (_) =>
+      V1Screen(NewProjectForm(api: api, divisions: divisions, today: today)),
 );
 
 /// Name, division, due date, and "done". A refused create surfaces as the

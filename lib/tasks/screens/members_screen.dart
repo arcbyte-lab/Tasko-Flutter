@@ -20,7 +20,7 @@ Future<void> openMembers(
     MaterialPageRoute<void>(
       builder: (_) => BlocProvider(
         create: (_) => MembersCubit(api, tab)..load(),
-        child: _MembersPanel(meId: meId),
+        child: V1Screen(_MembersPanel(meId: meId)),
       ),
     ),
   );

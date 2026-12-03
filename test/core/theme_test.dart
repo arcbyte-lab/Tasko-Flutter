@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/core/theme/app_colors.dart';
 import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/core/theme/appearance_cubit.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:tasko/main.dart';
 
 void main() {
   test('dark is the choice before any is made', () {
@@ -62,5 +65,38 @@ void main() {
       (await pumpApp(tester, ThemeMode.light))(),
       AppColors.light.surfaceBase,
     );
+  });
+
+  testWidgets('the app no longer wraps every screen in the v1 theme '
+      '(v2-B4)', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    await tester.pumpWidget(
+      BlocProvider(create: (_) => AppearanceCubit(), child: const TaskoApp()),
+    );
+    await tester.pump();
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.builder, isNull);
+    final theme = Theme.of(tester.element(find.byType(Scaffold).first));
+    expect(theme.scaffoldBackgroundColor, AppColors.dark.surfaceBase);
+  });
+
+  testWidgets('V1Screen keeps a v1 screen on the v1 theme, with the v2 '
+      'tokens of the mode picked', (tester) async {
+    late ThemeData inside;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        home: V1Screen(
+          Builder(
+            builder: (context) {
+              inside = Theme.of(context);
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+    expect(inside.scaffoldBackgroundColor, V1Colors.background);
+    expect(inside.extension<AppColors>(), AppColors.light);
   });
 }

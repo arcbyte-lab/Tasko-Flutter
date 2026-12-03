@@ -262,6 +262,52 @@ class AppColors extends ThemeExtension<AppColors> {
     tintSlateText: Color(0xFF475569),
   );
 
+  /// Every token by its FigCraft name (collection `palette` for brand,
+  /// `tasko` for the rest), for the check against `fixtures/tokens.json`.
+  Map<String, Color> get tokens => {
+    'brand/orange': brand,
+    'action/danger': actionDanger,
+    'action/danger-disabled': actionDangerDisabled,
+    'action/danger-pressed': actionDangerPressed,
+    'action/primary': actionPrimary,
+    'action/primary-disabled': actionPrimaryDisabled,
+    'action/primary-pressed': actionPrimaryPressed,
+    'border/default': borderDefault,
+    'icon/default': iconDefault,
+    'surface/base': surfaceBase,
+    'surface/pure': surfacePure,
+    'surface/raised': surfaceRaised,
+    'surface/raised-pressed': surfaceRaisedPressed,
+    'text/default': textDefault,
+    'text/disabled': textDisabled,
+    'text/faint': textFaint,
+    'text/muted': textMuted,
+    'text/on-color': textOnColor,
+    'text/strong': textStrong,
+    'text/subtle': textSubtle,
+    'tint/amber/bg': tintAmberBg,
+    'tint/amber/border': tintAmberBorder,
+    'tint/amber/text': tintAmberText,
+    'tint/blue/bg': tintBlueBg,
+    'tint/blue/border': tintBlueBorder,
+    'tint/blue/text': tintBlueText,
+    'tint/emerald/bg': tintEmeraldBg,
+    'tint/emerald/border': tintEmeraldBorder,
+    'tint/emerald/text': tintEmeraldText,
+    'tint/orange/bg': tintOrangeBg,
+    'tint/orange/border': tintOrangeBorder,
+    'tint/orange/text': tintOrangeText,
+    'tint/red/bg': tintRedBg,
+    'tint/red/border': tintRedBorder,
+    'tint/red/text': tintRedText,
+    'tint/rose/bg': tintRoseBg,
+    'tint/rose/border': tintRoseBorder,
+    'tint/rose/text': tintRoseText,
+    'tint/slate/bg': tintSlateBg,
+    'tint/slate/border': tintSlateBorder,
+    'tint/slate/text': tintSlateText,
+  };
+
   static AppColors of(BuildContext context) =>
       Theme.of(context).extension<AppColors>()!;
 

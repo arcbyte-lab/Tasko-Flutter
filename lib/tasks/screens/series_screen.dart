@@ -26,11 +26,8 @@ Future<void> openSeries(
   MaterialPageRoute<void>(
     builder: (_) => BlocProvider(
       create: (_) => SeriesCubit(api, series.task.seriesId!)..load(),
-      child: _SeriesPanel(
-        api: api,
-        series: series,
-        members: members,
-        today: today,
+      child: V1Screen(
+        _SeriesPanel(api: api, series: series, members: members, today: today),
       ),
     ),
   ),
