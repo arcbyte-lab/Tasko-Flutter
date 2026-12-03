@@ -81,4 +81,20 @@ void main() {
     });
     expect((sent[1].method, sent[1].url.path), ('POST', '/projects/6/cancel'));
   });
+
+  test("a member carries their division (v2-B18)", () async {
+    final a = HttpTasksApi(
+      't',
+      baseUrl: 'http://api',
+      client: MockClient(
+        (_) async => http.Response(
+          '[{"user":{"id":3,"name":"Budi"},"role":"member","division":"tech"},'
+          '{"user":{"id":9,"name":"Hana"},"role":"viewer","division":null}]',
+          200,
+        ),
+      ),
+    );
+    final members = await a.membersOf(brand);
+    expect(members.map((m) => m.division), ['tech', null]);
+  });
 }

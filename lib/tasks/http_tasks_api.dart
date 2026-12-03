@@ -519,6 +519,7 @@ Member _member(dynamic j) => Member(
   _user(j['user']),
   j['role'] as String,
   joinedAt: _time(j['joinedAt']),
+  division: j['division'] as String?,
 );
 
 Comment _comment(dynamic j) => Comment(
