@@ -101,13 +101,7 @@ void main() {
     expect(find.text('TW-0041'), findsOneWidget);
     expect(find.text('tasko-web'), findsOneWidget);
     expect(find.text('Write a comment…'), findsOneWidget);
-    final attach = tester.widget<IconButton>(
-      find.ancestor(
-        of: find.byIcon(Icons.attach_file),
-        matching: find.byType(IconButton),
-      ),
-    );
-    expect(attach.onPressed, isNull); // muted until the owner decides
+    expect(find.byIcon(Icons.attach_file), findsNothing); // text only (0035)
 
     await tester.tap(find.text('Fix login redirect'));
     await tester.pumpAndSettle();
