@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/toast.dart';
 import '../models.dart';
@@ -10,7 +11,6 @@ import '../tasks_api.dart';
 import '../widgets/pickers.dart';
 import 'repeat_screen.dart';
 import '../widgets/reason_sheets.dart';
-import '../widgets/task_row.dart';
 
 /// Opens Task Detail for [task]. Completes once the sheet has closed and
 /// any title or note edit is saved, so the list can reload after it; true
@@ -893,7 +893,7 @@ class _SubtasksState extends State<_Subtasks> {
             children: [
               Transform.translate(
                 offset: const Offset(-14, 0),
-                child: TaskCheckbox(
+                child: _V1Checkbox(
                   status: t.status,
                   size: 16,
                   onTap: () => widget.onTick(t),
@@ -1280,3 +1280,66 @@ Future<bool> _confirmArchive(BuildContext context) =>
         ),
       ),
     ).then((v) => v ?? false);
+
+/// Three looks: open, in review (lower half tinted), done (filled with ✓).
+class _V1Checkbox extends StatelessWidget {
+  const _V1Checkbox({
+    required this.status,
+    required this.onTap,
+    this.size = 20,
+  });
+
+  final TaskStatus status;
+  final VoidCallback onTap;
+
+  /// 20 on the list, 16 for sub-tasks. The tap target stays 44.
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final review = status == TaskStatus.review;
+    final done = status == TaskStatus.done;
+    return Semantics(
+      checked: done,
+      label: review ? 'In review' : (done ? 'Mark not done' : 'Mark done'),
+      button: !review,
+      excludeSemantics: true,
+      child: InkResponse(
+        onTap: review ? null : onTap,
+        radius: 22,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: Container(
+              width: size,
+              height: size,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: done ? V1Colors.primary : p.background,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(
+                  width: 1.5,
+                  color: done || review ? V1Colors.primary : p.control,
+                ),
+              ),
+              child: done
+                  ? Icon(Icons.check, size: size * 0.7, color: Colors.white)
+                  : review
+                  ? const Align(
+                      alignment: Alignment.bottomCenter,
+                      child: FractionallySizedBox(
+                        heightFactor: 0.5,
+                        widthFactor: 1,
+                        child: ColoredBox(color: V1Colors.accent),
+                      ),
+                    )
+                  : null,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

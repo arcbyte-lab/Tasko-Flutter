@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../account/appearance_page.dart' show BackPill;
+import '../../widgets/back_pill.dart';
 import '../../core/theme/app_colors.dart';
 import '../discussion_cubit.dart';
 import '../home_cubit.dart';
@@ -9,6 +9,7 @@ import '../models.dart';
 import '../task_rules.dart';
 import '../tasks_api.dart';
 import '../widgets/comment_row.dart';
+import '../../widgets/user_avatar.dart';
 import 'task_detail_page.dart';
 
 /// The Discussion tab of the app shell (B32). It loads the list each time
@@ -185,7 +186,12 @@ class _Row extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Initial(d.lastAuthor, me: mine),
+              UserAvatar(
+                d.lastAuthor,
+                mine: mine,
+                size: 32,
+                tone: AvatarTone.colorful,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -237,40 +243,6 @@ class _Row extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The list's 32px initial: blue for the viewer, a colour per person
-/// otherwise, as drawn.
-class _Initial extends StatelessWidget {
-  const _Initial(this.user, {required this.me});
-
-  final User user;
-  final bool me;
-
-  // The frame's avatar fills. They sit under white text in both themes.
-  static const _colors = [
-    Color(0xFF059669),
-    Color(0xFF7C3AED),
-    Color(0xFFD97706),
-    Color(0xFFDB2777),
-    Color(0xFF0891B2),
-  ];
-
-  @override
-  Widget build(BuildContext context) => CircleAvatar(
-    radius: 16,
-    backgroundColor: me
-        ? const Color(0xFF2563EB)
-        : _colors[user.id % _colors.length],
-    child: Text(
-      user.name.characters.first.toUpperCase(),
-      style: const TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: Colors.white,
-      ),
-    ),
-  );
 }
 
 /// Pushes one conversation, over the nav bar. Opening it marks it read.

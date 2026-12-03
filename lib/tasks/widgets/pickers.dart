@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../models.dart';
 import '../task_rules.dart';
+import '../../widgets/user_avatar.dart';
 import 'task_badges.dart';
 
 /// Opens [child] as a second sheet over the create sheet. Resolves to the
@@ -591,19 +592,12 @@ class MemberRow extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: Row(
           children: [
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: isMe
-                  ? _c(context).actionPrimary
-                  : _c(context).tintBlueBg,
-              child: Text(
-                (isMe ? 'Me' : user.name)[0].toUpperCase(),
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: isMe ? Colors.white : _c(context).tintBlueText,
-                ),
-              ),
+            UserAvatar(
+              user,
+              mine: isMe,
+              size: 32,
+              tone: AvatarTone.blue,
+              label: isMe ? 'Me' : null,
             ),
             SizedBox(width: 12),
             Expanded(

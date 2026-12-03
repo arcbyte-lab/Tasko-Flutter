@@ -4,6 +4,7 @@ import 'package:tasko/core/theme/app_colors.dart';
 import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/widgets/task_row.dart';
+import 'package:tasko/widgets/user_avatar.dart';
 
 void main() {
   final now = DateTime(2026, 10, 7, 10);
@@ -72,7 +73,7 @@ void main() {
     'the avatar: blue for the viewer, slate for others, a disc for nobody',
     (tester) async {
       Finder avatar() => find.descendant(
-        of: find.byType(TaskAvatar),
+        of: find.byType(UserAvatar),
         matching: find.byType(Container),
       );
       await pump(

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../account/appearance_page.dart' show BackPill;
+import '../../widgets/back_pill.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/toast.dart';
 import '../models.dart';
