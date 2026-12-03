@@ -242,11 +242,18 @@ class _PriorityPickerState extends State<PriorityPicker> {
 }
 
 /// A month grid and a time. A new date starts at 09:00 (as in Santian).
+/// Without [withTime], a day only: a project's due date (owner, 2026-12-03).
 class DueDatePicker extends StatefulWidget {
-  const DueDatePicker({super.key, required this.initial, required this.today});
+  const DueDatePicker({
+    super.key,
+    required this.initial,
+    required this.today,
+    this.withTime = true,
+  });
 
   final DateTime? initial;
   final DateTime today;
+  final bool withTime;
 
   @override
   State<DueDatePicker> createState() => _DueDatePickerState();
@@ -323,7 +330,9 @@ class _DueDatePickerState extends State<DueDatePicker> {
           context,
           d == null
               ? null
-              : DateTime(d.year, d.month, d.day, _time.hour, _time.minute),
+              : widget.withTime
+              ? DateTime(d.year, d.month, d.day, _time.hour, _time.minute)
+              : DateTime(d.year, d.month, d.day),
         );
       },
       child: Column(
@@ -365,34 +374,36 @@ class _DueDatePickerState extends State<DueDatePicker> {
           SizedBox(height: 4),
           for (var r = 0; r < rows; r++)
             Row(children: [for (var c = 0; c < 7; c++) cell(r * 7 + c)]),
-          Divider(height: 17),
-          Row(
-            children: [
-              Expanded(child: Text('Time', style: TextStyle(fontSize: 15))),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final t = await showTimePicker(
-                    context: context,
-                    initialTime: _time,
-                  );
-                  if (t != null) setState(() => _time = t);
-                },
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: _c(context).textStrong,
-                  side: BorderSide(color: _c(context).borderDefault),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
+          if (widget.withTime) ...[
+            Divider(height: 17),
+            Row(
+              children: [
+                Expanded(child: Text('Time', style: TextStyle(fontSize: 15))),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final t = await showTimePicker(
+                      context: context,
+                      initialTime: _time,
+                    );
+                    if (t != null) setState(() => _time = t);
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _c(context).textStrong,
+                    side: BorderSide(color: _c(context).borderDefault),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6),
+                    ),
                   ),
+                  icon: Icon(
+                    Icons.schedule,
+                    size: 18,
+                    color: _c(context).textMuted,
+                  ),
+                  label: Text(formatTime(_time)),
                 ),
-                icon: Icon(
-                  Icons.schedule,
-                  size: 18,
-                  color: _c(context).textMuted,
-                ),
-                label: Text(formatTime(_time)),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ],
       ),
     );

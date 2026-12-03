@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tasko/tasks/screens/project_sheets.dart';
 import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/models.dart';
@@ -107,20 +108,21 @@ void main() {
     expect(find.text('Open info'), findsNothing);
   });
 
-  testWidgets('Open team opens the members screen', (tester) async {
+  testWidgets('Open team opens the team sheet (v2-B19)', (tester) async {
     await pump(tester);
     await hold(tester, 'tasko-web');
     await tester.tap(find.text('Open team'));
     await tester.pumpAndSettle();
-    expect(find.text('add member'), findsOneWidget);
+    expect(find.byType(TeamSheet), findsOneWidget);
+    expect(find.text('Add member'), findsOneWidget);
   });
 
   testWidgets('an item whose sheet comes in phase 5 says so', (tester) async {
     await pump(tester);
     await hold(tester, 'tasko-web');
-    await tester.tap(find.text('Edit project'));
+    await tester.tap(find.text('Open info'));
     await tester.pump();
-    expect(find.text('Edit project comes with phase 5'), findsOneWidget);
+    expect(find.text('Project info comes with phase 5'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
   });
 
