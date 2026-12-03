@@ -5,6 +5,7 @@ import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../models.dart';
 import '../task_rules.dart';
+import '../../widgets/user_avatar.dart';
 import 'task_badges.dart';
 
 /// The task row (v2 frames `home ! default`; first drawn as hifi H1): the
@@ -70,7 +71,7 @@ class TaskRow extends StatelessWidget {
         child: Row(
           spacing: 12,
           children: [
-            TaskAvatar(assignee, mine: mine),
+            UserAvatar(assignee, mine: mine),
             Expanded(
               child: Column(
                 spacing: 4,
@@ -142,108 +143,6 @@ class TaskRow extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The 24px avatar on the left of a task row: the viewer's is solid blue,
-/// anyone else's a slate tint, and nobody's a raised disc.
-class TaskAvatar extends StatelessWidget {
-  const TaskAvatar(this.user, {super.key, this.mine = false});
-
-  final User? user;
-  final bool mine;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final u = user;
-    return Container(
-      width: 24,
-      height: 24,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: u == null
-            ? c.surfaceRaised
-            : mine
-            ? c.actionPrimary
-            : c.tintSlateBg,
-      ),
-      child: u == null
-          ? Icon(Icons.person_outline, size: 14, color: c.textMuted)
-          : Text(
-              u.name[0].toUpperCase(),
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: mine ? c.textOnColor : c.tintSlateText,
-              ),
-            ),
-    );
-  }
-}
-
-/// Three looks: open, in review (lower half tinted), done (filled with ✓).
-class TaskCheckbox extends StatelessWidget {
-  const TaskCheckbox({
-    super.key,
-    required this.status,
-    required this.onTap,
-    this.size = 20,
-  });
-
-  final TaskStatus status;
-  final VoidCallback onTap;
-
-  /// 20 on the list, 16 for sub-tasks. The tap target stays 44.
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
-    final review = status == TaskStatus.review;
-    final done = status == TaskStatus.done;
-    return Semantics(
-      checked: done,
-      label: review ? 'In review' : (done ? 'Mark not done' : 'Mark done'),
-      button: !review,
-      excludeSemantics: true,
-      child: InkResponse(
-        onTap: review ? null : onTap,
-        radius: 22,
-        child: SizedBox(
-          width: 44,
-          height: 44,
-          child: Center(
-            child: Container(
-              width: size,
-              height: size,
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                color: done ? V1Colors.primary : p.background,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  width: 1.5,
-                  color: done || review ? V1Colors.primary : p.control,
-                ),
-              ),
-              child: done
-                  ? Icon(Icons.check, size: size * 0.7, color: Colors.white)
-                  : review
-                  ? const Align(
-                      alignment: Alignment.bottomCenter,
-                      child: FractionallySizedBox(
-                        heightFactor: 0.5,
-                        widthFactor: 1,
-                        child: ColoredBox(color: V1Colors.accent),
-                      ),
-                    )
-                  : null,
-            ),
-          ),
         ),
       ),
     );

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../account/appearance_page.dart' show BackPill;
+import '../../widgets/back_pill.dart';
+import '../../widgets/chips.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/toast.dart';
 import '../models.dart';
@@ -11,8 +12,11 @@ import '../tasks_api.dart';
 import '../widgets/pickers.dart' show formatTime;
 import '../widgets/reason_sheets.dart';
 import '../widgets/task_badges.dart';
-import '../widgets/task_row.dart' show TaskAvatar;
 import 'discussion_screen.dart' show openConversation;
+import '../../widgets/loading.dart';
+import '../../widgets/round_button.dart';
+import '../../widgets/task_checkbox.dart';
+import '../../widgets/user_avatar.dart';
 import 'task_detail_sheet.dart';
 
 /// Pushes Task Detail v2 (B44), frame `home ! task-detail`, over the nav
@@ -171,7 +175,13 @@ class TaskDetailPage extends StatelessWidget {
     final c = AppColors.of(context);
     final detail = state.detail;
     final body = state.failed
-        ? _Retry(onRetry: onRetry)
+        ? Align(
+            alignment: Alignment.topCenter,
+            child: RetryBanner(
+              message: "Couldn't load this task",
+              onRetry: onRetry,
+            ),
+          )
         : detail == null
         ? const _Skeleton()
         : _Body(
@@ -255,57 +265,34 @@ class _TopBar extends StatelessWidget {
           BackPill(onBack, label: from),
           const Spacer(),
           if (d != null && d.proofs.isNotEmpty)
-            _Round(Icons.upload_file_outlined, 'Submitted proofs', onProofs),
+            RoundButton(
+              icon: Icons.upload_file_outlined,
+              tooltip: 'Submitted proofs',
+              onTap: onProofs,
+            ),
           if (write && d.canRequestExtension)
-            _Round(
-              Icons.event_repeat_outlined,
-              d.pendingExtension == null
+            RoundButton(
+              icon: Icons.event_repeat_outlined,
+              tooltip: d.pendingExtension == null
                   ? 'Request extension'
                   : 'Extension pending',
-              d.pendingExtension == null ? onExtension : null,
+              onTap: d.pendingExtension == null ? onExtension : null,
             ),
           if (d != null && team)
-            _Round(Icons.chat_bubble_outline, 'Discussion', onDiscussion),
+            RoundButton(
+              icon: Icons.chat_bubble_outline,
+              tooltip: 'Discussion',
+              onTap: onDiscussion,
+            ),
           if (write) ...[
-            _Round(Icons.edit_outlined, 'Edit', onEdit),
-            _Round(Icons.more_horiz, 'More', onMore),
+            RoundButton(
+              icon: Icons.edit_outlined,
+              tooltip: 'Edit',
+              onTap: onEdit,
+            ),
+            RoundButton(icon: Icons.more_horiz, tooltip: 'More', onTap: onMore),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _Round extends StatelessWidget {
-  const _Round(this.icon, this.tooltip, this.onTap);
-
-  final IconData icon;
-  final String tooltip;
-
-  /// Null greys it out.
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: c.surfaceRaised,
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            width: 36,
-            height: 36,
-            child: Icon(
-              icon,
-              size: 18,
-              color: onTap == null ? c.textDisabled : c.iconDefault,
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -406,8 +393,8 @@ class _Body extends StatelessWidget {
           runSpacing: 8,
           children: [
             if (!task.personal)
-              _Chip(
-                leading: TaskAvatar(
+              MetaChip(
+                leading: UserAvatar(
                   state.userOf(task.assigneeId) ?? detail.assignee,
                   mine: task.assigneeId == me?.id,
                 ),
@@ -418,7 +405,7 @@ class _Body extends StatelessWidget {
                     : (detail.assignee?.name ?? ''),
               ),
             if (proof != null)
-              _Chip(
+              MetaChip(
                 leading: Icon(
                   Icons.attach_file,
                   size: 16,
@@ -453,34 +440,6 @@ class _Body extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({required this.leading, required this.label});
-
-  final Widget leading;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Container(
-      height: 32,
-      padding: const EdgeInsets.fromLTRB(4, 0, 12, 0),
-      decoration: BoxDecoration(
-        border: Border.all(color: c.borderDefault),
-        borderRadius: BorderRadius.circular(100),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 6,
-        children: [
-          SizedBox(width: 24, child: Center(child: leading)),
-          Text(label, style: TextStyle(fontSize: 13, color: c.textStrong)),
-        ],
-      ),
     );
   }
 }
@@ -599,18 +558,10 @@ class _SubtasksState extends State<_Subtasks> {
         height: 36,
         child: Row(
           children: [
-            Semantics(
-              checked: done,
-              enabled: tickable,
+            TaskCheckbox(
+              status: s.status,
               label: s.name,
-              child: Checkbox(
-                value: done,
-                onChanged: tickable ? (_) => widget.onTick(s) : null,
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                activeColor: c.actionPrimary,
-                side: BorderSide(color: c.textSubtle, width: 1.5),
-              ),
+              onTap: tickable ? () => widget.onTick(s) : null,
             ),
             Expanded(
               child: Text(
@@ -625,7 +576,7 @@ class _SubtasksState extends State<_Subtasks> {
               ),
             ),
             if (s.assigneeId != null) ...[
-              TaskAvatar(user, mine: s.assigneeId == widget.meId),
+              UserAvatar(user, mine: s.assigneeId == widget.meId),
               const SizedBox(width: 6),
               Text(
                 widget.nameOf(s.assigneeId) ?? '',
@@ -872,15 +823,9 @@ class _Skeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    Widget box(double w, double h) => Container(
-      width: w,
-      height: h,
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: c.surfaceRaised,
-        borderRadius: BorderRadius.circular(6),
-      ),
+    Widget box(double w, double h) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SkeletonBox(width: w, height: h),
     );
     return ListView(
       key: const Key('task-detail-skeleton'),
@@ -893,30 +838,6 @@ class _Skeleton extends StatelessWidget {
         box(double.infinity, 48),
         for (var i = 0; i < 3; i++) box(double.infinity, 20),
       ],
-    );
-  }
-}
-
-class _Retry extends StatelessWidget {
-  const _Retry({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 8,
-        children: [
-          Text(
-            "Couldn't load this task",
-            style: TextStyle(fontSize: 15, color: c.textMuted),
-          ),
-          TextButton(onPressed: onRetry, child: const Text('Retry')),
-        ],
-      ),
     );
   }
 }

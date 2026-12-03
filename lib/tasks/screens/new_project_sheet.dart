@@ -5,7 +5,7 @@ import '../models.dart';
 import '../task_rules.dart';
 import '../tasks_api.dart';
 import '../widgets/pickers.dart';
-import 'create_task_sheet.dart';
+import '../../widgets/chips.dart';
 
 /// Opens the new-project sheet (arcbyte decision 0010). [divisions] are the
 /// ones the viewer may create in; the chip to pick one shows only when there

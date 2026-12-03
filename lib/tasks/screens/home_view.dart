@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../account/appearance_page.dart' show BackPill;
+import '../../widgets/back_pill.dart';
 import '../../core/theme/app_colors.dart';
 import '../home_cubit.dart';
 import '../models.dart';
 import '../task_rules.dart';
 import '../widgets/create_menu.dart';
 import '../widgets/home_calendar.dart';
+import '../../widgets/loading.dart';
+import '../../widgets/round_button.dart';
 import '../widgets/task_row.dart';
 
 /// Home v2 (B38, B41), frames `home ! empty`, `home ! default` and
@@ -85,7 +87,10 @@ class HomeView extends StatelessWidget {
                 ),
                 SearchPill(onChanged: onSearch),
                 if (state.failed)
-                  _RetryBanner(onRetry: onRetry)
+                  RetryBanner(
+                    message: "Couldn't load your tasks",
+                    onRetry: onRetry,
+                  )
                 else if (state.loading)
                   const Expanded(child: _Skeleton())
                 else ...[
@@ -202,7 +207,8 @@ class HomeTitle extends StatelessWidget {
                 ?leading,
                 const Spacer(),
                 if (bell != null) ...[
-                  _RoundButton(
+                  RoundButton(
+                    size: const Size(36, 28),
                     tooltip: unread ? 'Notifications, unread' : 'Notifications',
                     onTap: bell,
                     child: Stack(
@@ -289,32 +295,6 @@ class HomeTitle extends StatelessWidget {
 
   static String _capital(String s) =>
       s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-}
-
-class _RoundButton extends StatelessWidget {
-  const _RoundButton({
-    required this.tooltip,
-    required this.onTap,
-    required this.child,
-  });
-
-  final String tooltip;
-  final VoidCallback onTap;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Tooltip(
-    message: tooltip,
-    child: Material(
-      color: AppColors.of(context).surfaceRaised,
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(width: 36, height: 28, child: Center(child: child)),
-      ),
-    ),
-  );
 }
 
 /// The `filter-strip ! search-bar`: typing filters the list by task name.
@@ -751,15 +731,7 @@ class _Skeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    Widget box(double w, double h) => Container(
-      width: w,
-      height: h,
-      decoration: BoxDecoration(
-        color: c.surfaceRaised,
-        borderRadius: BorderRadius.circular(6),
-      ),
-    );
+    Widget box(double w, double h) => SkeletonBox(width: w, height: h);
     return ListView(
       key: const Key('home-skeleton'),
       physics: const NeverScrollableScrollPhysics(),
@@ -786,37 +758,6 @@ class _Skeleton extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _RetryBanner extends StatelessWidget {
-  const _RetryBanner({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(15, 8, 15, 0),
-      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-      decoration: BoxDecoration(
-        color: c.tintRedBg,
-        border: Border.all(color: c.tintRedBorder),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              "Couldn't load your tasks",
-              style: TextStyle(fontSize: 14, color: c.tintRedText),
-            ),
-          ),
-          TextButton(onPressed: onRetry, child: const Text('Retry')),
-        ],
-      ),
     );
   }
 }
