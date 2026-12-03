@@ -30,14 +30,17 @@ class AppearancePage extends StatelessWidget {
       child: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(15, 8, 15, 24),
+          // Frame: the back pill 13 into the actions strip, the title at 78.
+          padding: const EdgeInsets.fromLTRB(15, 13, 15, 24),
           children: [
             Align(alignment: Alignment.centerLeft, child: BackPill(onBack)),
-            const SizedBox(height: 32),
+            const SizedBox(height: 37),
             Text(
               'Appearance',
               style: TextStyle(
                 fontSize: 28,
+                height: 36 / 28,
+                letterSpacing: -1,
                 fontWeight: FontWeight.w500,
                 color: c.textStrong,
               ),

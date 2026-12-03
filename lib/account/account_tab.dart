@@ -3,19 +3,35 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/theme/app_colors.dart';
+import '../core/theme/appearance_cubit.dart';
 import '../core/toast.dart';
+import '../tasks/models.dart';
+import '../tasks/screens/home_view.dart' show ViewerLine;
 import '../tasks/tasks_api.dart';
 import 'appearance_page.dart';
 import 'change_password_page.dart';
 
-/// The Account tab. Phase 7 (B64) builds the account page; until then it is
-/// a plain entry row to Appearance (B34) and a Log out row, the one way out
-/// since home lost its account menu (B41). The open page is UI state; the nav
-/// bar stays below both, as drawn.
+/// My Account (v2-B14), frame `account ! main`: the viewer's name and role,
+/// PROFILE (Edit profile, Change password), PREFERENCES (Appearance and its
+/// choice) and Log out. The open page is UI state; the nav bar stays below
+/// it, as drawn.
 class AccountTab extends StatefulWidget {
-  const AccountTab({super.key, required this.onLogOut});
+  const AccountTab({
+    super.key,
+    required this.onLogOut,
+    this.user,
+    this.tabs = const [],
+    this.onEditProfile,
+  });
 
   final VoidCallback onLogOut;
+
+  /// The viewer, and their tabs for the role pill (0039: one division).
+  final User? user;
+  final List<TaskTab> tabs;
+
+  /// Edit profile; null until its page lands (v2-B15).
+  final VoidCallback? onEditProfile;
 
   @override
   State<AccountTab> createState() => _AccountTabState();
@@ -46,65 +62,144 @@ class _AccountTabState extends State<AccountTab> {
       );
     }
     final c = AppColors.of(context);
+    final user = widget.user;
+    final theme = switch (context.watch<AppearanceCubit>().state) {
+      ThemeMode.system => 'System',
+      ThemeMode.dark => 'Dark',
+      ThemeMode.light => 'Light',
+    };
+    Widget label(String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          letterSpacing: 0.18,
+          color: c.textMuted,
+        ),
+      ),
+    );
+    Widget card(List<Widget> rows) => Material(
+      color: c.surfaceRaised,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(children: rows),
+      ),
+    );
     return ColoredBox(
       color: c.surfaceBase,
       child: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(15, 68, 15, 24),
+          // Frame `account ! main`: an empty actions strip (60), then the
+          // context strip's 18 above the title.
+          padding: const EdgeInsets.fromLTRB(15, 78, 15, 24),
           children: [
-            Material(
-              color: c.surfaceRaised,
-              borderRadius: BorderRadius.circular(12),
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                title: Text(
-                  'Appearance',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: c.textStrong,
-                  ),
-                ),
-                trailing: Icon(Icons.chevron_right, color: c.iconDefault),
-                onTap: () => setState(() => _page = _Page.appearance),
+            Text(
+              'My Account',
+              style: TextStyle(
+                fontSize: 28,
+                // The frame's title box: 36 tall.
+                height: 36 / 28,
+                fontWeight: FontWeight.w500,
+                letterSpacing: -1,
+                color: c.textStrong,
               ),
             ),
-            const SizedBox(height: 12),
-            Material(
-              color: c.surfaceRaised,
-              borderRadius: BorderRadius.circular(12),
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                title: Text(
-                  'Change password',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: c.textStrong,
-                  ),
-                ),
-                trailing: Icon(Icons.chevron_right, color: c.iconDefault),
+            if (user != null) ViewerLine(user: user, tabs: widget.tabs),
+            const SizedBox(height: 28),
+            label('PROFILE'),
+            card([
+              _Row(
+                icon: Icons.person_outline,
+                label: 'Edit profile',
+                onTap: widget.onEditProfile,
+              ),
+              _Row(
+                icon: Icons.lock_outline,
+                label: 'Change password',
                 onTap: () => setState(() => _page = _Page.password),
               ),
-            ),
-            const SizedBox(height: 12),
-            Material(
-              color: c.surfaceRaised,
-              borderRadius: BorderRadius.circular(12),
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                title: Text(
-                  'Log out',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: c.actionDanger,
-                  ),
-                ),
+            ]),
+            const SizedBox(height: 20),
+            label('PREFERENCES'),
+            card([
+              _Row(
+                icon: Icons.dark_mode_outlined,
+                label: 'Appearance',
+                value: theme,
+                onTap: () => setState(() => _page = _Page.appearance),
+              ),
+            ]),
+            const SizedBox(height: 20),
+            card([
+              _Row(
+                icon: Icons.logout,
+                label: 'Log out',
+                danger: true,
                 onTap: widget.onLogOut,
               ),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A row of the frame's cards: an icon, the label, an optional value, and a
+/// chevron where it opens a page. Log out is red and has no chevron.
+class _Row extends StatelessWidget {
+  const _Row({
+    required this.icon,
+    required this.label,
+    this.value,
+    this.danger = false,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String? value;
+  final bool danger;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 24,
+              color: danger ? c.actionDanger : c.iconDefault,
             ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  color: danger ? c.actionDanger : c.textStrong,
+                ),
+              ),
+            ),
+            if (value case final v?) ...[
+              const SizedBox(width: 12),
+              Text(v, style: TextStyle(fontSize: 13, color: c.textMuted)),
+            ],
+            if (!danger) ...[
+              const SizedBox(width: 12),
+              Icon(Icons.chevron_right, size: 24, color: c.textSubtle),
+            ],
           ],
         ),
       ),

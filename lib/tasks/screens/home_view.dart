@@ -191,9 +191,6 @@ class HomeTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final user = state.user;
-    final division = state.tabs
-        .where((t) => t.kind == TabKind.division && t.role != null)
-        .firstOrNull;
     final bell = onNotifications;
     return Padding(
       padding: const EdgeInsets.fromLTRB(15, 8, 15, 12),
@@ -252,44 +249,60 @@ class HomeTitle extends StatelessWidget {
               color: c.textStrong,
             ),
           ),
-          if (user != null)
-            Row(
-              children: [
-                Text(
-                  user.name,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: -0.5,
-                    color: c.textStrong,
-                  ),
-                ),
-                if (division != null) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1,
-                    ),
-                    decoration: ShapeDecoration(
-                      shape: StadiumBorder(
-                        side: BorderSide(color: c.borderDefault),
-                      ),
-                    ),
-                    child: Text(
-                      '${_capital(division.role!)} @${division.name}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: c.textStrong,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
+          if (user != null) ViewerLine(user: user, tabs: state.tabs),
         ],
       ),
+    );
+  }
+}
+
+/// The viewer's name and their role pill ("Supervisor @tech"), under a page
+/// title: Home, My Workbench and My Account.
+class ViewerLine extends StatelessWidget {
+  const ViewerLine({super.key, required this.user, required this.tabs});
+
+  final User user;
+  final List<TaskTab> tabs;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final division = tabs
+        .where((t) => t.kind == TabKind.division && t.role != null)
+        .firstOrNull;
+    return Row(
+      children: [
+        Flexible(
+          child: Text(
+            user.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              letterSpacing: -0.5,
+              color: c.textStrong,
+            ),
+          ),
+        ),
+        if (division != null) ...[
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: ShapeDecoration(
+              shape: StadiumBorder(side: BorderSide(color: c.borderDefault)),
+            ),
+            child: Text(
+              '${_capital(division.role!)} @${division.name}',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: c.textStrong,
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 

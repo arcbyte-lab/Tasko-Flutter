@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/core/theme/app_colors.dart';
 import 'package:tasko/core/theme/app_theme.dart';
+import 'package:tasko/core/theme/appearance_cubit.dart';
 import 'package:tasko/shell/app_shell.dart';
 import 'package:tasko/shell/nav_bar.dart';
 import 'package:tasko/tasks/home_cubit.dart';
@@ -20,13 +21,17 @@ void main() {
     addTearDown(tester.view.reset);
     final api = FakeTasksApi(today: now);
     await tester.pumpWidget(
-      MaterialApp(
-        theme: darkTheme,
-        home: RepositoryProvider<TasksApi>.value(
-          value: api,
-          child: BlocProvider(
-            create: (_) => HomeCubit(api, now: () => now)..load(),
-            child: AppShell(onLogOut: () {}),
+      // As main.dart: Appearance's choice is read app-wide.
+      BlocProvider(
+        create: (_) => AppearanceCubit(),
+        child: MaterialApp(
+          theme: darkTheme,
+          home: RepositoryProvider<TasksApi>.value(
+            value: api,
+            child: BlocProvider(
+              create: (_) => HomeCubit(api, now: () => now)..load(),
+              child: AppShell(onLogOut: () {}),
+            ),
           ),
         ),
       ),
