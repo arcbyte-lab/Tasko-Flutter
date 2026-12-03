@@ -269,6 +269,8 @@ class HttpTasksApi implements TasksApi {
         createdAt: _time(n['createdAt'])!,
         actor: n['actor'] == null ? null : _user(n['actor']),
         readAt: _time(n['readAt']),
+        taskId: n['taskId'] as int?,
+        projectId: n['projectId'] as int?,
       ),
   ];
 

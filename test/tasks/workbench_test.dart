@@ -9,7 +9,9 @@ import 'package:tasko/tasks/screens/home_view.dart';
 import 'package:tasko/tasks/tasks_api.dart';
 import 'package:tasko/tasks/widgets/home_calendar.dart';
 
-/// My Workbench (B42, frame `home ! my-workbench`).
+import '../fixture.dart';
+
+/// My Workbench (B42, frame `home ! my-workbench`), on the variants (v2-B8).
 void main() {
   final now = DateTime(2026, 10, 7, 10);
   late HomeCubit cubit;
@@ -18,7 +20,7 @@ void main() {
     tester.view.physicalSize = const Size(393 * 3, 1400 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    final api = FakeTasksApi(today: now);
+    final api = fixtureApi(today: now);
     cubit = HomeCubit(api, now: () => now);
     await tester.pumpWidget(
       MaterialApp(
@@ -53,7 +55,13 @@ void main() {
     expect(find.byTooltip('Notifications'), findsNothing);
     expect(find.byTooltip('Create'), findsOneWidget);
     expect(find.text('In progress'), findsOneWidget);
-    expect(chips(tester), ['My Tasks', 'Private', 'tasko-app', 'tasko-web']);
+    expect(chips(tester), [
+      'My Tasks',
+      'Private',
+      'tasko-web',
+      'tasko-app',
+      'old-site',
+    ]);
     expect(cubit.state.activeTab, TaskTab.myTasks);
     expect(find.byType(HomeCalendar), findsNothing);
     expect(find.text('OVERDUE'), findsOneWidget);

@@ -1,17 +1,33 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tasko/tasks/fixture_tasks_api.dart';
 import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/task_rules.dart';
-import 'package:tasko/tasks/tasks_api.dart';
 
+import '../fixture.dart';
+
+/// Home and My Workbench on the exported variants (v2-B8), as Mira.
 void main() {
-  final now = DateTime(2026, 10, 7, 10);
+  final now = DateTime(2026, 10, 7, 10); // a Wednesday
+  late FixtureTasksApi api;
   late HomeCubit cubit;
 
   setUp(() async {
-    cubit = HomeCubit(FakeTasksApi(today: now), now: () => now);
+    api = fixtureApi(today: now);
+    cubit = HomeCubit(api, now: () => now);
     await cubit.load();
   });
+
+  TaskTab tab(String name) =>
+      cubit.state.tabs.firstWhere((t) => t.name == name);
+  final slugOf = {
+    for (final r in (fixtureJson()['tasks'] as List).cast<Map>())
+      r['id'] as int: r['slug'] as String,
+  };
+  Set<String> slugs(Iterable<Task> tasks) => {
+    for (final t in tasks)
+      if (!t.personal) ?slugOf[t.id],
+  };
 
   test('home opens on All Tasks, then the projects; My Workbench has My '
       'Tasks, Private, then the projects (0033)', () {
@@ -20,20 +36,23 @@ void main() {
       'all tasks',
       'private',
       'tech',
-      'tasko-app',
       'tasko-web',
+      'tasko-app',
+      'old-site',
     ]);
     expect(cubit.state.activeTab, TaskTab.allTasks);
     expect(cubit.state.homeTabs, [
       TaskTab.allTasks,
-      FakeTasksApi.taskoApp,
-      FakeTasksApi.taskoWeb,
+      tab('tasko-web'),
+      tab('tasko-app'),
+      tab('old-site'),
     ]);
     expect(cubit.state.workspaceTabs, [
       TaskTab.myTasks,
       TaskTab.private,
-      FakeTasksApi.taskoApp,
-      FakeTasksApi.taskoWeb,
+      tab('tasko-web'),
+      tab('tasko-app'),
+      tab('old-site'),
     ]);
     expect(cubit.state.tasksByTab.keys, isNot(contains(TaskTab.allTasks)));
     cubit.openWorkspace();
@@ -42,14 +61,55 @@ void main() {
     expect(cubit.state.activeTab, TaskTab.allTasks);
   });
 
+  test('a cancelled project never reaches home: no chip, no task, no ring, '
+      'no count (0029, v2-A7)', () {
+    final cms = api.idOf('tasks', 'cms-frozen');
+    expect(cubit.state.tabs.map((t) => t.name), isNot(contains('legacy-cms')));
+    final everywhere = [
+      for (final list in cubit.state.tasksByTab.values) ...list,
+    ];
+    expect(everywhere.map((t) => t.id), isNot(contains(cms)));
+    expect(
+      cubit.state.taskDays.values.expand((d) => d).map((t) => t.id),
+      isNot(contains(cms)),
+    );
+    // cms-frozen is Mira's and six days late; only web-overdue counts.
+    expect(cubit.state.workload.overdue, 1);
+  });
+
+  test('the workbench counts are the variants’ (v2-A6)', () {
+    final w = cubit.state.workload;
+    // web-in-progress, web-today, web-busy-3 and a private task.
+    expect(w.inProgress, 4);
+    expect(w.toReview, 1); // web-to-review
+    expect(w.dueSoon, 3); // web-today, web-tomorrow and a private task
+    expect(w.overdue, 1); // web-overdue
+  });
+
+  test('all tasks: every list group, and Completed (v2-A6)', () {
+    final groups = {
+      for (final s in cubit.state.sections) s.label: slugs(s.tasks).toSet(),
+    };
+    expect(groups['OVERDUE'], {'web-overdue'});
+    expect(groups['TODAY'], containsAll(['web-today', 'web-review']));
+    expect(groups['TOMORROW'], containsAll(['web-tomorrow', 'web-to-review']));
+    expect(
+      groups.values.expand((g) => g),
+      containsAll(['web-busy-1', 'app-waiting', 'web-unassigned']),
+    );
+    expect(
+      slugs(cubit.state.completed),
+      containsAll(['web-today-done', 'web-done', 'web-overdue-done']),
+    );
+  });
+
   test('all tasks: every division and project task, no private ones', () async {
-    final api = FakeTasksApi(today: DateTime(2026, 10, 7));
     await api.createTask(
-      FakeTasksApi.tech,
+      (await api.myTabs()).firstWhere((t) => t.name == 'tech'),
       name: 'Rack the new server',
       priority: Priority.medium,
     );
-    final cubit = HomeCubit(api, now: () => DateTime(2026, 10, 7, 10));
+    final cubit = HomeCubit(api, now: () => now);
     await cubit.load();
     final all = cubit.state.tasks;
     final team = [
@@ -60,14 +120,14 @@ void main() {
     expect(all.map((t) => t.id).toSet(), team.map((t) => t.id).toSet());
     expect(all.where((t) => t.personal), isEmpty);
     expect(
-      all.any((t) => cubit.state.tabOf(t) == FakeTasksApi.tech),
+      all.any((t) => t.name == 'Rack the new server'),
       isTrue,
       reason: 'division tasks are only reachable here',
     );
   });
 
   test('a failed load shows the retry state; retrying loads', () async {
-    final failing = HomeCubit(_FailOnce(today: DateTime(2026, 10, 7)));
+    final failing = HomeCubit(_FailOnce(), now: () => now);
     await expectLater(failing.load(), throwsException);
     expect(failing.state.failed, isTrue);
     expect(failing.state.loading, isFalse);
@@ -106,37 +166,40 @@ void main() {
     expect(cubit.state.dueOn[day], contains(review));
   });
 
+  // web-busy-1…4 are due on Tuesday the 13th.
+  final busy = DateTime(2026, 10, 13);
+
   test(
     'changing tab loads its tasks and keeps the day filter (0016)',
     () async {
-      final oct14 = DateTime(2026, 10, 14);
-      cubit.selectDay(oct14);
-      await cubit.selectTab(FakeTasksApi.taskoWeb);
-      expect(
-        cubit.state.tasks.any((t) => t.name == 'Fix login redirect'),
-        true,
-      );
-      expect(cubit.state.selectedDay, oct14);
-      expect(cubit.state.listed, hasLength(5));
+      cubit.selectDay(busy);
+      await cubit.selectTab(tab('tasko-web'));
+      expect(slugs(cubit.state.tasks), contains('web-busy-1'));
+      expect(cubit.state.selectedDay, busy);
+      expect(slugs(cubit.state.listed), {
+        'web-busy-1',
+        'web-busy-2',
+        'web-busy-3',
+        'web-busy-4',
+      });
     },
   );
 
   test(
     'selecting a day filters and collapses; again keeps it (0016)',
     () async {
-      await cubit.selectTab(FakeTasksApi.taskoWeb);
-      final oct14 = DateTime(2026, 10, 14);
-      cubit.selectDay(oct14);
-      expect(cubit.state.listed, hasLength(5));
+      await cubit.selectTab(tab('tasko-web'));
+      cubit.selectDay(busy);
+      expect(cubit.state.listed, hasLength(4));
       expect(
-        cubit.state.listed.every((t) => isSameDay(t.dueDate!, oct14)),
+        cubit.state.listed.every((t) => isSameDay(t.dueDate!, busy)),
         true,
       );
       expect(cubit.state.showsWeek, isTrue);
       expect(cubit.state.week, DateTime(2026, 10, 12));
-      cubit.selectDay(oct14);
-      expect(cubit.state.selectedDay, oct14);
-      expect(cubit.state.listed, hasLength(5));
+      cubit.selectDay(busy);
+      expect(cubit.state.selectedDay, busy);
+      expect(cubit.state.listed, hasLength(4));
     },
   );
 
@@ -156,15 +219,16 @@ void main() {
   });
 
   test('swiping the week strip moves the week, not the selection', () async {
-    await cubit.selectTab(FakeTasksApi.taskoWeb);
-    final oct28 = DateTime(2026, 10, 28);
-    cubit.selectDay(oct28);
+    await cubit.selectTab(tab('tasko-web'));
+    cubit.selectDay(busy);
     final listed = cubit.state.listed;
     cubit.changeWeek(1);
+    expect(cubit.state.week, DateTime(2026, 10, 19));
+    expect(cubit.state.selectedDay, busy);
+    expect(cubit.state.listed, listed);
+    cubit.changeWeek(2);
     expect(cubit.state.week, DateTime(2026, 11, 2));
     expect(cubit.state.month, DateTime(2026, 11));
-    expect(cubit.state.selectedDay, oct28);
-    expect(cubit.state.listed, listed);
     cubit.changeWeek(-2);
     expect(cubit.state.week, DateTime(2026, 10, 19));
     expect(cubit.state.month, DateTime(2026, 10));
@@ -186,14 +250,14 @@ void main() {
   });
 
   test('clearing the day reopens the month', () {
-    cubit.selectDay(DateTime(2026, 10, 14));
+    cubit.selectDay(busy);
     cubit.clearDay();
     expect(cubit.state.selectedDay, isNull);
     expect(cubit.state.monthOpen, isTrue);
-    cubit.selectDay(DateTime(2026, 10, 14));
+    cubit.selectDay(busy);
     cubit.openMonth();
     expect(cubit.state.showsWeek, isFalse);
-    expect(cubit.state.selectedDay, DateTime(2026, 10, 14));
+    expect(cubit.state.selectedDay, busy);
   });
 
   test('changing month moves the calendar only', () {
@@ -205,8 +269,8 @@ void main() {
 }
 
 /// Fails the first `me()`, as when the phone is offline.
-class _FailOnce extends FakeTasksApi {
-  _FailOnce({required super.today});
+class _FailOnce extends FixtureTasksApi {
+  _FailOnce() : super.fromJson(fixtureJson(), today: DateTime(2026, 10, 7));
 
   var _failed = false;
 
