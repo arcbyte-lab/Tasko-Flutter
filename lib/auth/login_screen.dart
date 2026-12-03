@@ -6,7 +6,8 @@ import '../core/theme/app_theme.dart' show fontFamily;
 import '../tasks/http_tasks_api.dart';
 import '../tasks/models.dart';
 
-/// Login v2 (B33), frame `auth ! login`. [onLogin] gets the token once the
+/// Login v2 (B33), frame `auth ! login`. [onLogin] gets the token and the
+/// user once the
 /// server accepts the email and password.
 ///
 /// The frame asks for a NIK; the server and decision 0031 log in by email,
@@ -14,7 +15,7 @@ import '../tasks/models.dart';
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, required this.onLogin, this.logIn = login});
 
-  final ValueChanged<String> onLogin;
+  final void Function(String token, User user) onLogin;
 
   /// The server call; tests pass a fake.
   final Future<(String, User)> Function(String email, String password) logIn;
@@ -42,8 +43,11 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      final (token, _) = await widget.logIn(_email.text.trim(), _password.text);
-      widget.onLogin(token);
+      final (token, user) = await widget.logIn(
+        _email.text.trim(),
+        _password.text,
+      );
+      widget.onLogin(token, user);
     } on ApiException catch (e) {
       setState(() => _error = e.message);
     } catch (_) {
