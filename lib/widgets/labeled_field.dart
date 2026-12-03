@@ -16,6 +16,7 @@ class LabeledField extends StatelessWidget {
     this.onSubmitted,
     this.onChanged,
     this.hint,
+    this.error,
     this.fieldKey,
   });
 
@@ -30,6 +31,10 @@ class LabeledField extends StatelessWidget {
 
   /// A line under the field: "At least 8 characters."
   final String? hint;
+
+  /// A refusal for this field ("That email is already in use"), in red; it
+  /// takes the hint's place.
+  final String? error;
 
   /// The text field's own key, for tests.
   final Key? fieldKey;
@@ -76,7 +81,10 @@ class LabeledField extends StatelessWidget {
             focusedBorder: border(c.actionPrimary),
           ),
         ),
-        if (hint case final h?) ...[
+        if (error case final e?) ...[
+          const SizedBox(height: 6),
+          Text(e, style: TextStyle(fontSize: 12, color: c.tintRedText)),
+        ] else if (hint case final h?) ...[
           const SizedBox(height: 6),
           Text(h, style: TextStyle(fontSize: 12, color: c.textSubtle)),
         ],
