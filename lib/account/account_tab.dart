@@ -6,7 +6,11 @@ import '../core/theme/app_colors.dart';
 import '../core/theme/appearance_cubit.dart';
 import '../core/toast.dart';
 import '../tasks/models.dart';
-import '../tasks/screens/home_view.dart' show ViewerLine;
+import '../auth/session_cubit.dart';
+import '../tasks/home_cubit.dart';
+import '../tasks/screens/home_view.dart' show ViewerLine, roleLabel;
+import 'edit_profile_page.dart';
+import 'profile_cubit.dart';
 import '../tasks/tasks_api.dart';
 import 'appearance_page.dart';
 import 'change_password_page.dart';
@@ -21,7 +25,6 @@ class AccountTab extends StatefulWidget {
     required this.onLogOut,
     this.user,
     this.tabs = const [],
-    this.onEditProfile,
   });
 
   final VoidCallback onLogOut;
@@ -30,14 +33,11 @@ class AccountTab extends StatefulWidget {
   final User? user;
   final List<TaskTab> tabs;
 
-  /// Edit profile; null until its page lands (v2-B15).
-  final VoidCallback? onEditProfile;
-
   @override
   State<AccountTab> createState() => _AccountTabState();
 }
 
-enum _Page { appearance, password }
+enum _Page { profile, appearance, password }
 
 class _AccountTabState extends State<AccountTab> {
   _Page? _page;
@@ -50,6 +50,21 @@ class _AccountTabState extends State<AccountTab> {
         canPop: false,
         onPopInvokedWithResult: (_, _) => back(),
         child: switch (page) {
+          _Page.profile => BlocProvider(
+            create: (_) => ProfileCubit(
+              context.read<TasksApi>(),
+              widget.user!,
+              onSaved: (user) {
+                context.read<SessionCubit>().userChanged(user);
+                context.read<HomeCubit>().userChanged(user);
+                back();
+                showToast(context, 'Profile updated');
+              },
+              // Every login ended on the server (0039): back to login.
+              onEmailChanged: context.read<SessionCubit>().emailChanged,
+            ),
+            child: EditProfilePage(role: roleLabel(widget.tabs), onBack: back),
+          ),
           _Page.appearance => AppearancePage(onBack: back),
           _Page.password => ChangePasswordPage(
             onChange: (current, next) async {
@@ -116,7 +131,9 @@ class _AccountTabState extends State<AccountTab> {
               _Row(
                 icon: Icons.person_outline,
                 label: 'Edit profile',
-                onTap: widget.onEditProfile,
+                onTap: user == null
+                    ? null
+                    : () => setState(() => _page = _Page.profile),
               ),
               _Row(
                 icon: Icons.lock_outline,

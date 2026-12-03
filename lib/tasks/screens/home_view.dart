@@ -267,9 +267,7 @@ class ViewerLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final division = tabs
-        .where((t) => t.kind == TabKind.division && t.role != null)
-        .firstOrNull;
+    final role = roleLabel(tabs);
     return Row(
       children: [
         Flexible(
@@ -285,7 +283,7 @@ class ViewerLine extends StatelessWidget {
             ),
           ),
         ),
-        if (division != null) ...[
+        if (role != null) ...[
           const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -293,7 +291,7 @@ class ViewerLine extends StatelessWidget {
               shape: StadiumBorder(side: BorderSide(color: c.borderDefault)),
             ),
             child: Text(
-              '${_capital(division.role!)} @${division.name}',
+              role,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
@@ -305,9 +303,16 @@ class ViewerLine extends StatelessWidget {
       ],
     );
   }
+}
 
-  static String _capital(String s) =>
-      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+/// The viewer's role in their one division (0039): "Member @tech".
+String? roleLabel(List<TaskTab> tabs) {
+  final d = tabs
+      .where((t) => t.kind == TabKind.division && t.role != null)
+      .firstOrNull;
+  if (d == null) return null;
+  final r = d.role!;
+  return '${r.isEmpty ? r : r[0].toUpperCase() + r.substring(1)} @${d.name}';
 }
 
 /// The `filter-strip ! search-bar`: typing filters the list by task name.
