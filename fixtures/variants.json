@@ -71,6 +71,13 @@
       "email": "rangga.aditya.pratama.wijayakusuma@arcbyte.dev",
       "why": "a long name and a long email",
       "slug": "rangga"
+    },
+    {
+      "id": 11,
+      "name": "Indra",
+      "email": "indra@arcbyte.dev",
+      "why": "only in the empty division: an empty home (v2-B10)",
+      "slug": "indra"
     }
   ],
   "divisions": [
@@ -195,6 +202,15 @@
       "joinedDaysAgo": 90,
       "why": "the empty division still has a lead",
       "slug": "design-citra"
+    },
+    {
+      "id": 12,
+      "user": 11,
+      "division": 3,
+      "role": "member",
+      "joinedDaysAgo": 30,
+      "why": "nothing to do: no project, no task",
+      "slug": "design-indra"
     }
   ],
   "projects": [
