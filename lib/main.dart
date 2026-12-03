@@ -108,6 +108,7 @@ class _TaskoAppState extends State<TaskoApp> {
             ),
             SessionStatus.loggedOut => LoginScreen(onLogin: _session.loggedIn),
             SessionStatus.mustChangePassword => ChangePasswordPage(
+              forced: true,
               onChange: _session.changePassword,
               onLogOut: _logOut,
             ),
