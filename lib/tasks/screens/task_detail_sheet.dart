@@ -11,7 +11,6 @@ import '../widgets/pickers.dart';
 import 'repeat_screen.dart';
 import '../widgets/reason_sheets.dart';
 import '../widgets/task_row.dart';
-import 'activity_screen.dart';
 
 /// Opens Task Detail for [task]. Completes once the sheet has closed and
 /// any title or note edit is saved, so the list can reload after it; true
@@ -142,12 +141,6 @@ class _TaskDetailPanel extends StatelessWidget {
           },
           onProofList: () =>
               showProofListSheet(context, state.detail!.proofs, today),
-          onActivity: () => openActivity(
-            context,
-            api: api,
-            scope: TaskLog(task),
-            today: today,
-          ),
         );
       },
     );
@@ -180,7 +173,6 @@ class TaskDetailView extends StatelessWidget {
     required this.onReject,
     required this.onRequestExtension,
     required this.onArchive,
-    this.onActivity,
     required this.onProofList,
   });
 
@@ -211,9 +203,6 @@ class TaskDetailView extends StatelessWidget {
 
   /// Opens the list of every submitted proof.
   final VoidCallback onProofList;
-
-  /// Opens the task's log; shown only when the server sets `canViewLog`.
-  final VoidCallback? onActivity;
 
   @override
   Widget build(BuildContext context) {
@@ -384,7 +373,6 @@ class TaskDetailView extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _QuickActions(
-            onActivity: detail?.canViewLog ?? false ? onActivity : null,
             onProofList: detail != null && detail.proofs.isNotEmpty
                 ? onProofList
                 : null,
@@ -592,7 +580,6 @@ class _DetailTabsState extends State<_DetailTabs> {
 /// archive for those who may (hifi H11). Edit and proof list come with H13.
 class _QuickActions extends StatelessWidget {
   const _QuickActions({
-    this.onActivity,
     this.onProofList,
     this.onRequestExtension,
     this.extensionPending = false,
@@ -605,7 +592,6 @@ class _QuickActions extends StatelessWidget {
 
   /// The pencil is active (blue) while edit mode is on.
   final bool editing;
-  final VoidCallback? onActivity;
   final VoidCallback? onProofList;
   final VoidCallback? onRequestExtension;
 
@@ -656,7 +642,6 @@ class _QuickActions extends StatelessWidget {
     }
 
     final buttons = [
-      button(Icons.history, 'History', onActivity),
       button(Icons.upload_file_outlined, 'Submitted proofs', onProofList),
       button(
         Icons.update,
@@ -672,8 +657,7 @@ class _QuickActions extends StatelessWidget {
         destructive: true,
       ),
     ];
-    if (onActivity == null &&
-        onProofList == null &&
+    if (onProofList == null &&
         onEdit == null &&
         onRequestExtension == null &&
         onArchive == null) {
