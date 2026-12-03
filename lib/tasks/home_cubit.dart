@@ -434,6 +434,9 @@ class HomeCubit extends Cubit<HomeState> {
 
   void goToToday() => selectDay(state.today);
 
+  /// The profile was saved (v2-B12): Home's name and the nav bar's initial.
+  void userChanged(User user) => emit(state.copyWith(user: user));
+
   /// Moves the collapsed calendar by weeks. The selected day and the list
   /// stay; only a tap selects (decision 0016).
   void changeWeek(int delta) {

@@ -11,6 +11,11 @@ abstract interface class TasksApi {
   /// login and ends every other. A wrong [current] throws, without logging out.
   Future<void> changePassword(String current, String newPassword);
 
+  /// `PATCH /me` (v2-A9): [name], [email], or both; answers the new user.
+  /// An empty name or a bad email throws 400, a taken email 409. A changed
+  /// email ends every login on the server, this one too (0039).
+  Future<User> updateMe({String? name, String? email});
+
   /// `private`, then the user's divisions, then their projects.
   Future<List<TaskTab>> myTabs();
 
@@ -178,6 +183,10 @@ class FakeTasksApi implements TasksApi {
 
   @override
   Future<User> me() async => _me;
+
+  @override
+  Future<User> updateMe({String? name, String? email}) async =>
+      User(id: _me.id, name: name ?? _me.name, email: email ?? _me.email);
 
   @override
   Future<void> changePassword(String current, String newPassword) async {}
