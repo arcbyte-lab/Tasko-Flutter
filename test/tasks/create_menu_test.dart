@@ -7,7 +7,7 @@ import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/screens/create_task_sheet.dart';
 import 'package:tasko/tasks/screens/home_panel.dart';
-import 'package:tasko/tasks/screens/new_project_sheet.dart';
+import 'package:tasko/tasks/screens/project_sheets.dart';
 import 'package:tasko/tasks/tasks_api.dart';
 import 'package:tasko/tasks/widgets/create_menu.dart';
 
@@ -109,18 +109,12 @@ void main() {
     await openMenu(tester);
     await tester.tap(find.text('New Project'));
     await tester.pumpAndSettle();
-    expect(find.byType(NewProjectForm), findsOneWidget);
-    await tester.enterText(
-      find.descendant(
-        of: find.byType(NewProjectForm),
-        matching: find.byType(TextField),
-      ),
-      'Launch',
-    );
+    expect(find.byType(CreateProjectForm), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('project-name')), 'Launch');
     await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'done'));
+    await tester.tap(find.widgetWithText(TextButton, 'Done'));
     await tester.pumpAndSettle();
-    expect(find.byType(NewProjectForm), findsNothing);
+    expect(find.byType(CreateProjectForm), findsNothing);
     expect(cubit.state.activeTab?.name, 'Launch');
     expect(find.text('Launch'), findsOneWidget); // its chip
   });

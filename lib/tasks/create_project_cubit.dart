@@ -88,6 +88,16 @@ class CreateProjectCubit extends Cubit<CreateProjectState> {
     emit(state.copyWith(members: [...state.members, Member(user, 'member')]));
   }
 
+  /// The members sheet's Done: its picks replace these, never the owner.
+  void membersChanged(List<Member> members) => emit(
+    state.copyWith(
+      members: [
+        for (final m in members)
+          if (m.user.id != me.id && m.role != 'owner') m,
+      ],
+    ),
+  );
+
   void removeMember(int userId) => emit(
     state.copyWith(
       members: [

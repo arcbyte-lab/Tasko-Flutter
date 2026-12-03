@@ -11,8 +11,7 @@ import '../widgets/create_menu.dart';
 import '../widgets/project_menu.dart';
 import 'create_task_sheet.dart';
 import 'home_view.dart';
-import 'members_screen.dart';
-import 'new_project_sheet.dart';
+import 'project_sheets.dart';
 import 'task_detail_page.dart';
 
 /// The create menu (B39), narrowed to what the viewer may do: New Project
@@ -33,7 +32,7 @@ List<CreateAction> createActions(BuildContext context, HomeState state) {
         icon: Icons.grid_view_outlined,
         label: 'New Project',
         onTap: () async {
-          final tab = await showNewProjectSheet(
+          final tab = await showCreateProjectSheet(
             context,
             api: api,
             division: leads.first,
@@ -108,11 +107,7 @@ Future<void> openProjectMenu(
         icon: Icons.group_outlined,
         label: 'Open team',
         danger: false,
-        onTap: () async {
-          await openMembers(context, tab: project, meId: state.user!.id);
-          // Joined, left or re-roled: the tabs and roles may differ.
-          await cubit.reloadTabs();
-        },
+        onTap: () => _openTeam(context, project, state.user!.id),
       ),
       if (canDuplicateProject(project, state.tabs))
         (
@@ -126,7 +121,29 @@ Future<void> openProjectMenu(
           icon: Icons.edit_outlined,
           label: 'Edit project',
           danger: false,
-          onTap: () => soon('Edit project'),
+          onTap: () async {
+            final api = context.read<TasksApi>();
+            final ProjectInfo info;
+            try {
+              info = await api.projectInfo(project);
+            } catch (_) {
+              if (context.mounted) {
+                showToast(context, "Couldn't load the project");
+              }
+              return;
+            }
+            if (!context.mounted) return;
+            final saved = await showEditProjectSheet(
+              context,
+              api: api,
+              project: project,
+              info: info,
+              today: state.today,
+              onTeam: () => _openTeam(context, project, state.user!.id),
+            );
+            // A new name shows on the chip.
+            if (saved != null) await cubit.reloadTabs();
+          },
         ),
       if (canCancelProject(project))
         (
@@ -202,4 +219,17 @@ class HomePanel extends StatelessWidget {
             ),
     );
   }
+}
+
+/// The team sheet (v2-B19). Joined, left, re-roled or handed over: the tabs
+/// and roles may differ after, so Home reloads them.
+Future<void> _openTeam(BuildContext context, TaskTab project, int meId) async {
+  final cubit = context.read<HomeCubit>();
+  await showTeamSheet(
+    context,
+    api: context.read<TasksApi>(),
+    project: project,
+    meId: meId,
+  );
+  await cubit.reloadTabs();
 }
