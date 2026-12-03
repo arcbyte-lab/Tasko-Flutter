@@ -1,0 +1,604 @@
+{
+  "about": "Tasko v2 seed base (v2-A2). The cases every screen builds on; features add their own (plan rule 9). The seed script (v2-A5) fills staging from this file and exports it to Tasko-Flutter's fixtures. Ids are readable slugs; dates are days from today, in the team's day (UTC+7). Spec: arcbyte ideas/tasko/hacker/v2-domain-model.md.",
+  "users": [
+    {
+      "id": 1,
+      "name": "Mira",
+      "email": "mira@arcbyte.dev",
+      "why": "the main viewer: project owner, division member, has personal tasks",
+      "slug": "mira"
+    },
+    {
+      "id": 2,
+      "name": "Ana",
+      "email": "ana@arcbyte.dev",
+      "why": "first lead of tech by join date, so the default reviewer of tech's division tasks (0036)",
+      "slug": "ana"
+    },
+    {
+      "id": 3,
+      "name": "Budi",
+      "email": "budi@arcbyte.dev",
+      "why": "a plain project member",
+      "slug": "budi"
+    },
+    {
+      "id": 4,
+      "name": "Citra",
+      "email": "citra@arcbyte.dev",
+      "why": "a second tech lead (supervisor), joined after Ana",
+      "slug": "citra"
+    },
+    {
+      "id": 5,
+      "name": "Dimas",
+      "email": "dimas@arcbyte.dev",
+      "why": "a viewer in both tech and tasko-web: reads, never acts",
+      "slug": "dimas"
+    },
+    {
+      "id": 6,
+      "name": "Eka",
+      "email": "eka@arcbyte.dev",
+      "why": "the lead of ops, owner of its empty project",
+      "slug": "eka"
+    },
+    {
+      "id": 7,
+      "name": "Fajar",
+      "email": "fajar@arcbyte.dev",
+      "why": "an ops member",
+      "slug": "fajar"
+    },
+    {
+      "id": 8,
+      "name": "Gita",
+      "email": "gita@arcbyte.dev",
+      "why": "in a division but in no project",
+      "slug": "gita"
+    },
+    {
+      "id": 9,
+      "name": "Hana",
+      "email": "hana@arcbyte.dev",
+      "mustChangePassword": true,
+      "why": "a new account that must change its password",
+      "slug": "hana"
+    },
+    {
+      "id": 10,
+      "name": "Rangga Aditya Pratama Wijayakusuma",
+      "email": "rangga.aditya.pratama.wijayakusuma@arcbyte.dev",
+      "why": "a long name and a long email",
+      "slug": "rangga"
+    }
+  ],
+  "divisions": [
+    {
+      "id": 1,
+      "prefix": "TECH",
+      "name": "tech",
+      "why": "the busy division: every role, every project status",
+      "slug": "tech"
+    },
+    {
+      "id": 2,
+      "prefix": "OPS",
+      "name": "ops",
+      "why": "a second division, with one empty project",
+      "slug": "ops"
+    },
+    {
+      "id": 3,
+      "prefix": "DSGN",
+      "name": "design",
+      "why": "an empty division: members, no projects, no tasks",
+      "slug": "design"
+    }
+  ],
+  "divisionMembers": [
+    {
+      "id": 1,
+      "user": 2,
+      "division": 1,
+      "role": "admin",
+      "joinedDaysAgo": 400,
+      "why": "the first lead by join date",
+      "slug": "tech-ana"
+    },
+    {
+      "id": 2,
+      "user": 4,
+      "division": 1,
+      "role": "supervisor",
+      "joinedDaysAgo": 200,
+      "why": "a second lead, joined later",
+      "slug": "tech-citra"
+    },
+    {
+      "id": 3,
+      "user": 1,
+      "division": 1,
+      "role": "member",
+      "joinedDaysAgo": 300,
+      "why": "a division member",
+      "slug": "tech-mira"
+    },
+    {
+      "id": 4,
+      "user": 3,
+      "division": 1,
+      "role": "member",
+      "joinedDaysAgo": 250,
+      "why": "a division member",
+      "slug": "tech-budi"
+    },
+    {
+      "id": 5,
+      "user": 5,
+      "division": 1,
+      "role": "viewer",
+      "joinedDaysAgo": 100,
+      "why": "a division viewer",
+      "slug": "tech-dimas"
+    },
+    {
+      "id": 6,
+      "user": 10,
+      "division": 1,
+      "role": "member",
+      "joinedDaysAgo": 30,
+      "why": "the long name, inside tech",
+      "slug": "tech-rangga"
+    },
+    {
+      "id": 7,
+      "user": 6,
+      "division": 2,
+      "role": "admin",
+      "joinedDaysAgo": 365,
+      "why": "the ops lead",
+      "slug": "ops-eka"
+    },
+    {
+      "id": 8,
+      "user": 7,
+      "division": 2,
+      "role": "member",
+      "joinedDaysAgo": 180,
+      "why": "an ops member",
+      "slug": "ops-fajar"
+    },
+    {
+      "id": 9,
+      "user": 8,
+      "division": 2,
+      "role": "member",
+      "joinedDaysAgo": 60,
+      "why": "in ops, in no project",
+      "slug": "ops-gita"
+    },
+    {
+      "id": 10,
+      "user": 9,
+      "division": 2,
+      "role": "member",
+      "joinedDaysAgo": 1,
+      "why": "joined yesterday, must change password",
+      "slug": "ops-hana"
+    },
+    {
+      "id": 11,
+      "user": 4,
+      "division": 3,
+      "role": "admin",
+      "joinedDaysAgo": 90,
+      "why": "the empty division still has a lead",
+      "slug": "design-citra"
+    }
+  ],
+  "projects": [
+    {
+      "id": 1,
+      "name": "tasko-web",
+      "division": 1,
+      "creator": 1,
+      "status": "in_progress",
+      "dueInDays": 30,
+      "why": "the main project: every role, every task status",
+      "slug": "tasko-web"
+    },
+    {
+      "id": 2,
+      "name": "tasko-app",
+      "division": 1,
+      "creator": 2,
+      "status": "planning",
+      "dueInDays": 60,
+      "why": "a project still in planning",
+      "slug": "tasko-app"
+    },
+    {
+      "id": 3,
+      "name": "old-site",
+      "division": 1,
+      "creator": 2,
+      "status": "completed",
+      "dueInDays": -20,
+      "why": "a completed project",
+      "slug": "old-site"
+    },
+    {
+      "id": 4,
+      "name": "legacy-cms",
+      "division": 1,
+      "creator": 2,
+      "status": "cancelled",
+      "dueInDays": -5,
+      "why": "a cancelled project: read-only, left out of home (0029)",
+      "slug": "legacy-cms"
+    },
+    {
+      "id": 5,
+      "name": "infra",
+      "division": 2,
+      "creator": 6,
+      "status": "in_progress",
+      "why": "an empty project, with no due date",
+      "slug": "infra"
+    }
+  ],
+  "projectMembers": [
+    {
+      "id": 1,
+      "user": 1,
+      "project": 1,
+      "role": "owner",
+      "why": "the one owner (0023)",
+      "slug": "web-mira"
+    },
+    {
+      "id": 2,
+      "user": 2,
+      "project": 1,
+      "role": "person-in-charge",
+      "why": "the PIC, default reviewer of the project's tasks (0036)",
+      "slug": "web-ana"
+    },
+    {
+      "id": 3,
+      "user": 3,
+      "project": 1,
+      "role": "member",
+      "why": "a member",
+      "slug": "web-budi"
+    },
+    {
+      "id": 4,
+      "user": 5,
+      "project": 1,
+      "role": "viewer",
+      "why": "a viewer",
+      "slug": "web-dimas"
+    },
+    {
+      "id": 5,
+      "user": 10,
+      "project": 1,
+      "role": "member",
+      "why": "the long name in a member list",
+      "slug": "web-rangga"
+    },
+    {
+      "id": 6,
+      "user": 2,
+      "project": 2,
+      "role": "owner",
+      "why": "owner of a planning project",
+      "slug": "app-ana"
+    },
+    {
+      "id": 7,
+      "user": 4,
+      "project": 2,
+      "role": "person-in-charge",
+      "why": "a PIC who is also a division lead",
+      "slug": "app-citra"
+    },
+    {
+      "id": 8,
+      "user": 1,
+      "project": 2,
+      "role": "member",
+      "why": "the viewer as a plain member",
+      "slug": "app-mira"
+    },
+    {
+      "id": 9,
+      "user": 2,
+      "project": 3,
+      "role": "owner",
+      "why": "owner of a completed project",
+      "slug": "old-ana"
+    },
+    {
+      "id": 10,
+      "user": 1,
+      "project": 3,
+      "role": "member",
+      "why": "so the completed project shows for Mira",
+      "slug": "old-mira"
+    },
+    {
+      "id": 11,
+      "user": 2,
+      "project": 4,
+      "role": "owner",
+      "why": "owner of the cancelled project",
+      "slug": "cms-ana"
+    },
+    {
+      "id": 12,
+      "user": 1,
+      "project": 4,
+      "role": "member",
+      "why": "so the cancelled project shows for Mira in Media and Discussion",
+      "slug": "cms-mira"
+    },
+    {
+      "id": 13,
+      "user": 6,
+      "project": 5,
+      "role": "owner",
+      "why": "owner of the empty project",
+      "slug": "infra-eka"
+    },
+    {
+      "id": 14,
+      "user": 7,
+      "project": 5,
+      "role": "member",
+      "why": "a member of the empty project",
+      "slug": "infra-fajar"
+    }
+  ],
+  "tasks": [
+    {
+      "id": 1,
+      "name": "Write onboarding copy",
+      "division": 1,
+      "project": 1,
+      "creator": 2,
+      "assignee": 1,
+      "status": "waiting",
+      "priority": 2,
+      "dueInDays": 2,
+      "why": "waiting, seen by owner, PIC, member and viewer",
+      "slug": "web-waiting",
+      "code": "TECH-0001"
+    },
+    {
+      "id": 2,
+      "name": "Fix navbar on mobile",
+      "division": 1,
+      "project": 1,
+      "creator": 2,
+      "assignee": 1,
+      "status": "in_progress",
+      "priority": 3,
+      "dueInDays": 4,
+      "why": "in progress, no proof rule: finishing goes straight to done",
+      "slug": "web-in-progress",
+      "code": "TECH-0002"
+    },
+    {
+      "id": 3,
+      "name": "Review PR #42",
+      "division": 1,
+      "project": 1,
+      "creator": 2,
+      "assignee": 3,
+      "reviewer": 2,
+      "proofRule": "link",
+      "status": "review",
+      "priority": 3,
+      "dueInDays": 0,
+      "why": "in review, waiting on its named reviewer (0036)",
+      "slug": "web-review",
+      "code": "TECH-0003"
+    },
+    {
+      "id": 4,
+      "name": "Set up analytics",
+      "division": 1,
+      "project": 1,
+      "creator": 2,
+      "assignee": 1,
+      "status": "done",
+      "priority": 2,
+      "dueInDays": -2,
+      "completedDaysAgo": 2,
+      "why": "done",
+      "slug": "web-done",
+      "code": "TECH-0004"
+    },
+    {
+      "id": 5,
+      "name": "Upload release screenshots",
+      "division": 1,
+      "project": 1,
+      "creator": 1,
+      "assignee": 3,
+      "reviewer": 2,
+      "proofRule": "image",
+      "status": "in_progress",
+      "priority": 2,
+      "dueInDays": 3,
+      "why": "needs proof, so it shows its reviewer chip (0036)",
+      "slug": "web-needs-proof",
+      "code": "TECH-0005"
+    },
+    {
+      "id": 6,
+      "name": "Approve the copy deck",
+      "division": 1,
+      "project": 1,
+      "creator": 1,
+      "assignee": 2,
+      "reviewer": 2,
+      "proofRule": "file",
+      "status": "in_progress",
+      "priority": 2,
+      "dueInDays": 5,
+      "why": "the assignee reviews their own task (0036)",
+      "slug": "web-self-review",
+      "code": "TECH-0006"
+    },
+    {
+      "id": 7,
+      "name": "Clean up old branches",
+      "division": 1,
+      "project": 1,
+      "creator": 2,
+      "status": "waiting",
+      "priority": 1,
+      "why": "no assignee and no due date",
+      "slug": "web-unassigned",
+      "code": "TECH-0007"
+    },
+    {
+      "id": 8,
+      "name": "Reconcile the onboarding analytics events with the marketing team's naming scheme before the quarterly review",
+      "description": "This note is long on purpose. It runs past three lines on a phone so the detail page has to wrap it, and the list row has to cut the title with an ellipsis instead of pushing the badges off the edge. Keep it in the seed.",
+      "division": 1,
+      "project": 1,
+      "creator": 10,
+      "assignee": 10,
+      "status": "waiting",
+      "priority": 4,
+      "dueInDays": 7,
+      "why": "a long title and a long note, by the long-named user",
+      "slug": "web-long",
+      "code": "TECH-0008"
+    },
+    {
+      "id": 9,
+      "name": "Draft API contract",
+      "division": 1,
+      "project": 2,
+      "creator": 2,
+      "assignee": 1,
+      "status": "waiting",
+      "priority": 2,
+      "dueInDays": 10,
+      "why": "a task in a planning project",
+      "slug": "app-waiting",
+      "code": "TECH-0009"
+    },
+    {
+      "id": 10,
+      "name": "Archive old blog posts",
+      "division": 1,
+      "project": 3,
+      "creator": 2,
+      "assignee": 1,
+      "status": "done",
+      "priority": 1,
+      "dueInDays": -25,
+      "completedDaysAgo": 24,
+      "why": "a task in a completed project",
+      "slug": "old-done",
+      "code": "TECH-0010"
+    },
+    {
+      "id": 11,
+      "name": "Migrate CMS users",
+      "division": 1,
+      "project": 4,
+      "creator": 2,
+      "assignee": 1,
+      "status": "in_progress",
+      "priority": 3,
+      "dueInDays": -6,
+      "why": "an open task frozen by its cancelled project (0029)",
+      "slug": "cms-frozen",
+      "code": "TECH-0011"
+    },
+    {
+      "id": 12,
+      "name": "Renew SSL certificate",
+      "division": 1,
+      "creator": 2,
+      "assignee": 1,
+      "reviewer": 2,
+      "proofRule": "image",
+      "status": "waiting",
+      "priority": 3,
+      "dueInDays": 5,
+      "why": "a division task with no project; its default reviewer is the first lead by join date (0036)",
+      "slug": "tech-division-task",
+      "code": "TECH-0012"
+    },
+    {
+      "id": 13,
+      "name": "Rotate server keys",
+      "division": 1,
+      "creator": 4,
+      "assignee": 3,
+      "reviewer": 2,
+      "proofRule": "link",
+      "status": "review",
+      "priority": 4,
+      "dueInDays": -1,
+      "why": "a division task in review; past due but not overdue, because review waits on the reviewer (0004)",
+      "slug": "tech-division-review",
+      "code": "TECH-0013"
+    },
+    {
+      "id": 14,
+      "name": "Check backup restore",
+      "division": 2,
+      "creator": 6,
+      "assignee": 7,
+      "status": "waiting",
+      "priority": 2,
+      "dueInDays": 1,
+      "why": "a task in the second division, for leads who see more than one",
+      "slug": "ops-waiting",
+      "code": "OPS-0001"
+    }
+  ],
+  "personalTasks": [
+    {
+      "id": 1,
+      "owner": 1,
+      "title": "Buy domain",
+      "status": "todo",
+      "priority": 2,
+      "dueInDays": 3,
+      "why": "a personal task to do",
+      "slug": "mira-todo"
+    },
+    {
+      "id": 2,
+      "owner": 1,
+      "title": "Book dentist",
+      "status": "in_progress",
+      "priority": 2,
+      "dueInDays": 0,
+      "why": "a personal task in progress",
+      "slug": "mira-in-progress"
+    },
+    {
+      "id": 3,
+      "owner": 1,
+      "title": "Buy groceries",
+      "status": "done",
+      "priority": 2,
+      "dueInDays": -1,
+      "completedDaysAgo": 1,
+      "why": "a personal task done",
+      "slug": "mira-done"
+    }
+  ]
+}

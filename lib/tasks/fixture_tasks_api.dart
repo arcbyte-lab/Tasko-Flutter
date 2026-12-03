@@ -1,0 +1,424 @@
+import 'http_tasks_api.dart' show ApiException;
+import 'models.dart';
+import 'task_rules.dart';
+import 'tasks_api.dart';
+
+/// A [TasksApi] whose world is Tasko-API's exported seed variants
+/// (`fixtures/variants.json`, v2-B2): the same cases and the same ids as
+/// staging. Built for one viewer (Mira by default), answering as the server
+/// would for them. Changes live in memory.
+///
+/// Media, discussions, notifications and recurring have no variant cases yet,
+/// so they answer empty until their features add some (plan rule 9).
+// ponytail: answers what the foundation reads; each feature fills in the
+// routes it needs as it moves its tests here, then the old FakeTasksApi goes.
+class FixtureTasksApi implements TasksApi {
+  /// [json] is the parsed fixture; [today] anchors "days from today".
+  FixtureTasksApi.fromJson(
+    Map<String, dynamic> json, {
+    required DateTime today,
+    String viewer = 'mira',
+  }) : _json = json,
+       _today = DateTime(today.year, today.month, today.day) {
+    _meId = idOf('users', viewer);
+    for (final t in _list('tasks')) {
+      _tasks[t['id'] as int] = _teamTask(t);
+      _place[t['id'] as int] = (
+        division: t['division'] as int,
+        project: t['project'] as int?,
+      );
+    }
+    for (final t in _list('personalTasks')) {
+      if (t['owner'] == _meId) _personal[t['id'] as int] = _personalTask(t);
+    }
+    // A task in review was sent with its proof, as the seed script writes it.
+    for (final t in _tasks.values) {
+      final kind = t.proofRule;
+      if (t.status != TaskStatus.review || kind == null) continue;
+      _proofs[t.id] = [
+        Proof(
+          url: kind == ProofKind.link
+              ? 'https://example.com/proof/${t.id}'
+              : 'proofs/${t.id}/proof.${kind == ProofKind.image ? 'png' : 'pdf'}',
+          author: _user(t.assigneeId!),
+          createdAt: DateTime.now().subtract(const Duration(hours: 1)),
+          kind: kind,
+        ),
+      ];
+    }
+  }
+
+  final Map<String, dynamic> _json;
+  final DateTime _today;
+  late final int _meId;
+  final _tasks = <int, Task>{};
+
+  /// Where each team task lives.
+  final _place = <int, ({int division, int? project})>{};
+  final _personal = <int, Task>{};
+  final _comments = <int, List<Comment>>{};
+  final _proofs = <int, List<Proof>>{};
+  final _extensions = <int, DateTime>{};
+  var _nextId = 1000;
+
+  List<Map<String, dynamic>> _list(String kind) =>
+      (_json[kind] as List).cast<Map<String, dynamic>>();
+
+  /// A case's integer id by its readable name: `idOf('tasks', 'web-review')`.
+  int idOf(String kind, String slug) =>
+      _list(kind).firstWhere((r) => r['slug'] == slug)['id'] as int;
+
+  /// The task a case names, as it is now.
+  Task taskOf(String slug) => _tasks[idOf('tasks', slug)]!;
+
+  DateTime? _day(Object? daysFromToday) => daysFromToday == null
+      ? null
+      : DateTime(
+          _today.year,
+          _today.month,
+          _today.day + (daysFromToday as int),
+        );
+
+  static TaskStatus _status(Object? s) => s == 'in_progress'
+      ? TaskStatus.inProgress
+      : TaskStatus.values.byName(s as String);
+
+  static ProjectStatus _projectStatus(Object? s) => s == 'in_progress'
+      ? ProjectStatus.inProgress
+      : ProjectStatus.values.byName(s as String);
+
+  User _user(int id) {
+    final u = _list('users').firstWhere((u) => u['id'] == id);
+    return User(
+      id: id,
+      name: u['name'] as String,
+      email: u['email'] as String?,
+      mustChangePassword: u['mustChangePassword'] as bool? ?? false,
+    );
+  }
+
+  Task _teamTask(Map<String, dynamic> t) => Task(
+    id: t['id'] as int,
+    name: t['name'] as String,
+    description: t['description'] as String?,
+    status: _status(t['status']),
+    priority: Priority.fromLevel(t['priority'] as int? ?? 2),
+    dueDate: _day(t['dueInDays']),
+    assigneeId: t['assignee'] as int?,
+    creatorId: t['creator'] as int,
+    proofRule: ProofKind.fromName(t['proofRule']),
+    reviewerId: t['reviewer'] as int?,
+    code: t['code'] as String?,
+    completedAt: _day(
+      t['completedDaysAgo'] == null ? null : -(t['completedDaysAgo'] as int),
+    ),
+  );
+
+  Task _personalTask(Map<String, dynamic> t) => Task(
+    id: t['id'] as int,
+    name: t['title'] as String,
+    description: t['note'] as String?,
+    status: _status(t['status']),
+    priority: Priority.fromLevel(t['priority'] as int? ?? 2),
+    dueDate: _day(t['dueInDays']),
+    creatorId: t['owner'] as int,
+    personal: true,
+    completedAt: _day(
+      t['completedDaysAgo'] == null ? null : -(t['completedDaysAgo'] as int),
+    ),
+  );
+
+  TaskTab _divisionTab(Map<String, dynamic> d, String role) => TaskTab(
+    TabKind.division,
+    d['id'] as int,
+    d['name'] as String,
+    role: role,
+  );
+
+  TaskTab _projectTab(Map<String, dynamic> p, String role) => TaskTab(
+    TabKind.project,
+    p['id'] as int,
+    p['name'] as String,
+    role: role,
+    divisionId: p['division'] as int,
+    status: _projectStatus(p['status']),
+  );
+
+  /// The tab a team task lives in, with the viewer's role there.
+  TaskTab _tabOf(Task t) {
+    if (t.personal) return TaskTab.private;
+    final place = _place[t.parentId ?? t.id]!;
+    final tabs = _myTabs();
+    return place.project != null
+        ? tabs.firstWhere(
+            (x) => x.kind == TabKind.project && x.id == place.project,
+          )
+        : tabs.firstWhere(
+            (x) => x.kind == TabKind.division && x.id == place.division,
+          );
+  }
+
+  List<TaskTab> _myTabs() => [
+    TaskTab.private,
+    for (final m in _list('divisionMembers').where((m) => m['user'] == _meId))
+      _divisionTab(
+        _list('divisions').firstWhere((d) => d['id'] == m['division']),
+        m['role'] as String,
+      ),
+    for (final m in _list('projectMembers').where((m) => m['user'] == _meId))
+      _projectTab(
+        _list('projects').firstWhere((p) => p['id'] == m['project']),
+        m['role'] as String,
+      ),
+  ];
+
+  @override
+  Future<User> me() async => _user(_meId);
+
+  @override
+  Future<List<TaskTab>> myTabs() async => _myTabs();
+
+  @override
+  Future<List<Task>> tasksFor(TaskTab tab) async {
+    if (tab.kind == TabKind.private) return _personal.values.toList();
+    return [
+      for (final MapEntry(key: id, value: t) in _tasks.entries)
+        if (t.parentId == null &&
+            (tab.kind == TabKind.project
+                ? _place[id]!.project == tab.id
+                : _place[id]!.division == tab.id &&
+                      _place[id]!.project == null))
+          t,
+    ];
+  }
+
+  Task _put(Task t) => (t.personal ? _personal : _tasks)[t.id] = t;
+
+  @override
+  Future<Task> setStatus(
+    Task task,
+    TaskStatus status, {
+    String? proofUrl,
+  }) async {
+    final now = (task.personal ? _personal : _tasks)[task.id]!;
+    if (proofUrl != null) {
+      (_proofs[task.id] ??= []).insert(
+        0,
+        Proof(url: proofUrl, author: _user(_meId), createdAt: DateTime.now()),
+      );
+    }
+    return _put(
+      now.copyWith(
+        status: status,
+        completedAt: () => status == TaskStatus.done ? DateTime.now() : null,
+      ),
+    );
+  }
+
+  @override
+  Future<List<Member>> membersOf(TaskTab tab) async {
+    final List<Member> members = switch (tab.kind) {
+      TabKind.project => [
+        for (final m in _list(
+          'projectMembers',
+        ).where((m) => m['project'] == tab.id))
+          Member(_user(m['user'] as int), m['role'] as String),
+      ],
+      TabKind.division => [
+        for (final m in _list(
+          'divisionMembers',
+        ).where((m) => m['division'] == tab.id))
+          Member(
+            _user(m['user'] as int),
+            m['role'] as String,
+            joinedAt: _today.subtract(
+              Duration(days: m['joinedDaysAgo'] as int? ?? 0),
+            ),
+          ),
+      ],
+      _ => [Member(_user(_meId), 'owner')],
+    };
+    // The viewer first, as the interface promises.
+    return [
+      ...members.where((m) => m.user.id == _meId),
+      ...members.where((m) => m.user.id != _meId),
+    ];
+  }
+
+  @override
+  Future<Task> createTask(
+    TaskTab tab, {
+    required String name,
+    String? description,
+    required Priority priority,
+    DateTime? dueDate,
+    int? assigneeId,
+    Repeat? repeat,
+  }) async {
+    final id = ++_nextId;
+    final personal = tab.kind == TabKind.private;
+    final t = Task(
+      id: id,
+      name: name,
+      description: description,
+      status: personal ? TaskStatus.todo : TaskStatus.waiting,
+      priority: priority,
+      dueDate: dueDate,
+      assigneeId: personal ? null : assigneeId,
+      creatorId: _meId,
+      personal: personal,
+      code: personal ? null : 'NEW-$id',
+    );
+    if (!personal) {
+      _place[id] = (
+        division: tab.kind == TabKind.division ? tab.id : tab.divisionId!,
+        project: tab.kind == TabKind.project ? tab.id : null,
+      );
+    }
+    return _put(t);
+  }
+
+  @override
+  Future<Task> updateTask(Task task) async => _put(task);
+
+  @override
+  Future<TaskDetail> detail(Task task) async {
+    final t = (task.personal ? _personal : _tasks)[task.id] ?? task;
+    final tab = _tabOf(t);
+    return TaskDetail(
+      tab: tab,
+      subtasks: const [],
+      comments: [...?_comments[t.id]],
+      assignee: t.assigneeId == null ? null : _user(t.assigneeId!),
+      proof: _proofs[t.id]?.firstOrNull,
+      proofs: [...?_proofs[t.id]],
+      pendingExtension: _extensions[t.id],
+      canReview: isReviewer(t, _meId),
+      canArchive: t.creatorId == _meId,
+      canRequestExtension:
+          !t.personal && t.assigneeId == _meId && !isReviewer(t, _meId),
+      readOnly: isReadOnly(tab),
+    );
+  }
+
+  @override
+  Future<Task> createSubtask(Task parent, String name) async => _put(
+    Task(
+      id: ++_nextId,
+      name: name,
+      status: parent.personal ? TaskStatus.todo : TaskStatus.waiting,
+      parentId: parent.id,
+      creatorId: _meId,
+      personal: parent.personal,
+    ),
+  );
+
+  @override
+  Future<Comment> addComment(Task task, String body) async {
+    final c = Comment(
+      author: _user(_meId),
+      body: body,
+      createdAt: DateTime.now(),
+    );
+    (_comments[task.id] ??= []).add(c);
+    return c;
+  }
+
+  @override
+  Future<Task> review(
+    Task task, {
+    required bool approve,
+    String? reason,
+  }) async =>
+      setStatus(task, approve ? TaskStatus.done : TaskStatus.inProgress);
+
+  @override
+  Future<void> requestExtension(
+    Task task,
+    DateTime newDue,
+    String reason,
+  ) async {
+    _extensions[task.id] = newDue;
+  }
+
+  @override
+  Future<void> archiveTask(Task task) async {
+    _tasks.remove(task.id);
+  }
+
+  @override
+  Future<Task> task(int id) async =>
+      _tasks[id] ?? (throw const ApiException(404, 'Task not found'));
+
+  @override
+  Future<List<User>> searchUsers(String q) async {
+    final needle = q.toLowerCase();
+    return [
+      for (final u in _list('users'))
+        if ('${u['name']} ${u['email']}'.toLowerCase().contains(needle))
+          _user(u['id'] as int),
+    ].take(20).toList();
+  }
+
+  // Not seeded yet: their features add variant cases (rule 9).
+  @override
+  Future<DiscussionList> discussions({String query = ''}) async =>
+      const DiscussionList([], 0);
+
+  @override
+  Future<void> markDiscussionRead(Task task) async {}
+
+  @override
+  Future<List<AppNotification>> notifications() async => const [];
+
+  @override
+  Future<void> markRead(String notificationId) async {}
+
+  @override
+  Future<void> markAllRead() async {}
+
+  @override
+  Future<List<RepeatingSeries>> repeatingFor(TaskTab division) async =>
+      const [];
+
+  @override
+  Future<List<Occurrence>> seriesHistory(int seriesId) async => const [];
+
+  @override
+  Future<void> deleteSeries(int seriesId) async {}
+
+  @override
+  Future<({List<MediaFolder> projects, List<MediaFolder> divisions})>
+  mediaFolders() async =>
+      (projects: const <MediaFolder>[], divisions: const <MediaFolder>[]);
+
+  @override
+  Future<List<TaskFolder>> taskFolders(MediaFolder folder) async => const [];
+
+  @override
+  Future<List<MediaFile>> mediaFiles(int taskId) async => const [];
+
+  // Projects F3 rebuilds these on the fixture.
+  @override
+  Future<TaskTab> createProject(
+    int divisionId,
+    String name, {
+    String? description,
+    DateTime? dueDate,
+  }) => throw UnimplementedError('Projects (F3)');
+
+  @override
+  Future<Member> addMember(
+    TaskTab project,
+    int userId, {
+    String role = 'member',
+  }) => throw UnimplementedError('Projects (F3)');
+
+  @override
+  Future<Member> setMemberRole(TaskTab project, int userId, String role) =>
+      throw UnimplementedError('Projects (F3)');
+
+  @override
+  Future<void> removeMember(TaskTab project, int userId) =>
+      throw UnimplementedError('Projects (F3)');
+}
