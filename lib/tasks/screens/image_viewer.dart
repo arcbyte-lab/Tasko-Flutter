@@ -8,7 +8,7 @@ import '../models.dart';
 import '../task_rules.dart';
 import '../tasks_api.dart';
 import 'media_screen.dart' show fileSize;
-import 'task_detail_sheet.dart';
+import 'task_detail_page.dart';
 
 /// The task the images belong to, for the info sheet's Task row. [place] is
 /// its project or division.
@@ -130,11 +130,12 @@ class _ImageViewerState extends State<ImageViewer> {
     final task = await widget.api.task(widget.task.id);
     if (!mounted) return;
     // Back from the detail returns here, on the same image.
-    await showTaskDetailSheet(
+    await openTaskDetail(
       context,
       api: widget.api,
       task: task,
       today: widget.now,
+      from: 'MEDIA',
     );
   }
 

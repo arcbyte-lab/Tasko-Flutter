@@ -7,7 +7,7 @@ import '../activity_text.dart';
 import '../models.dart';
 import '../tasks_api.dart';
 import 'repeating_screen.dart' show Avatar, dayLabel;
-import 'task_detail_sheet.dart';
+import 'task_detail_page.dart';
 
 /// Pushes [scope]'s activity log (arcbyte decision 0014). The first page
 /// loads before the screen opens, so a refused log (403) shows only its
@@ -45,11 +45,12 @@ Future<void> openActivity(
                 : (id) async {
                     final task = await api.task(id);
                     if (!context.mounted) return;
-                    await showTaskDetailSheet(
+                    await openTaskDetail(
                       context,
                       api: api,
                       task: task,
                       today: today,
+                      from: 'HISTORY',
                     );
                     // Changes made there are new rows.
                     await cubit.load();

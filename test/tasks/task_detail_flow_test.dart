@@ -62,6 +62,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(task));
     await tester.pumpAndSettle();
+    // These tests cover the v1 sheet, which the v2 page opens from More
+    // until B48 replaces it.
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
   }
 
   Finder button(String label) => find.ancestor(
@@ -113,7 +117,7 @@ void main() {
     expect(find.text('https://x.dev/a.png'), findsOneWidget);
     expect(find.text('approve'), findsOneWidget); // Mira reviews tasko-web
 
-    await tester.tap(find.byTooltip('Submitted proofs'));
+    await tester.tap(find.byTooltip('Submitted proofs').last);
     await tester.pumpAndSettle();
     expect(find.text('Submitted proofs'), findsOneWidget);
     expect(find.text('Latest'), findsOneWidget);
@@ -243,7 +247,7 @@ void main() {
           .readOnly,
       isTrue,
     );
-    await tester.tap(find.byTooltip('Edit'));
+    await tester.tap(find.byTooltip('Edit').last);
     await tester.pumpAndSettle();
     expect(
       tester
@@ -263,7 +267,7 @@ void main() {
 
   testWidgets('edit mode: save sends the new title', (tester) async {
     await open(tester, 'tasko-web', 'Deploy staging');
-    await tester.tap(find.byTooltip('Edit'));
+    await tester.tap(find.byTooltip('Edit').last);
     await tester.pumpAndSettle();
     await tester.enterText(
       find
@@ -282,7 +286,7 @@ void main() {
 
   testWidgets('edit mode: cancel drops the change', (tester) async {
     await open(tester, 'tasko-web', 'Deploy staging');
-    await tester.tap(find.byTooltip('Edit'));
+    await tester.tap(find.byTooltip('Edit').last);
     await tester.pumpAndSettle();
     await tester.enterText(
       find
@@ -303,7 +307,7 @@ void main() {
     tester,
   ) async {
     await open(tester, 'tasko-app', 'Set up CI');
-    await tester.tap(find.byTooltip('Request extension'));
+    await tester.tap(find.byTooltip('Request extension').last);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('pick a date'));
@@ -323,7 +327,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     // the date shows as pending and the button stays but is greyed out
     expect(find.text('Oct 12 pending'), findsOneWidget);
-    await tester.tap(find.byTooltip('Extension pending'));
+    await tester.tap(find.byTooltip('Extension pending').last);
     await tester.pumpAndSettle();
     expect(find.text('pick a date'), findsNothing);
     expect(api.extensionRequests, hasLength(1));
