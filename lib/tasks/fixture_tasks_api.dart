@@ -589,6 +589,184 @@ class FixtureTasksApi implements TasksApi {
     return _projectTab(p, 'owner');
   }
 
+  Map<String, dynamic> _project(int id) =>
+      _list('projects').firstWhere((p) => p['id'] == id);
+
+  String? _roleIn(int project) =>
+      _list('projectMembers')
+              .where((m) => m['project'] == project && m['user'] == _meId)
+              .firstOrNull?['role']
+          as String?;
+
+  void _assertOpen(int project) {
+    if (_project(project)['status'] == 'cancelled') {
+      throw const ApiException(409, 'This project is cancelled');
+    }
+  }
+
+  /// The server's Info (v2-A13): top-level live tasks by status.
+  @override
+  Future<ProjectInfo> projectInfo(TaskTab project) async {
+    if (_roleIn(project.id) == null) {
+      throw const ApiException(403, 'Not a member');
+    }
+    final p = _project(project.id);
+    final members = _list(
+      'projectMembers',
+    ).where((m) => m['project'] == project.id).toList();
+    User? person(String role) => members
+        .where((m) => m['role'] == role)
+        .map((m) => _user(m['user'] as int))
+        .firstOrNull;
+    final counts = {
+      for (final s in [
+        TaskStatus.waiting,
+        TaskStatus.inProgress,
+        TaskStatus.review,
+        TaskStatus.done,
+      ])
+        s: 0,
+    };
+    for (final MapEntry(key: id, value: t) in _tasks.entries) {
+      if (t.parentId == null && _place[id]!.project == project.id) {
+        counts[t.status] = counts[t.status]! + 1;
+      }
+    }
+    return ProjectInfo(
+      id: project.id,
+      name: p['name'] as String,
+      status: _projectStatus(p['status']),
+      description: p['description'] as String?,
+      dueDate: _day(p['dueInDays']),
+      divisionName:
+          _list('divisions').firstWhere((d) => d['id'] == p['division'])['name']
+              as String,
+      owner: person('owner'),
+      personInCharge: person('person-in-charge'),
+      memberCount: members.length,
+      counts: counts,
+    );
+  }
+
+  /// The server's checks (v2-A13): the owner or a PIC, an open project.
+  @override
+  Future<ProjectInfo> updateProject(
+    TaskTab project, {
+    String? name,
+    String? description,
+    DateTime? dueDate,
+    bool clearDueDate = false,
+  }) async {
+    final role = _roleIn(project.id);
+    if (role != 'owner' && role != 'person-in-charge') {
+      throw const ApiException(
+        403,
+        'Only the owner or a person-in-charge can edit the project',
+      );
+    }
+    _assertOpen(project.id);
+    if (name != null && name.trim().isEmpty) {
+      throw const ApiException(400, 'name must be a non-empty string');
+    }
+    final p = _project(project.id);
+    if (name != null) p['name'] = name.trim();
+    if (description != null) {
+      p['description'] = description.trim().isEmpty ? null : description.trim();
+    }
+    if (clearDueDate) {
+      p['dueInDays'] = null;
+    } else if (dueDate != null) {
+      p['dueInDays'] = DateTime(
+        dueDate.year,
+        dueDate.month,
+        dueDate.day,
+      ).difference(_today).inDays;
+    }
+    return projectInfo(project);
+  }
+
+  /// The server's Duplicate (v2-A14, 0029).
+  @override
+  Future<TaskTab> duplicateProject(
+    TaskTab project, {
+    required String name,
+    String? description,
+    DateTime? dueDate,
+    required CopyMode copy,
+  }) async {
+    final source = _project(project.id);
+    final division = source['division'] as int;
+    final lead = _list('divisionMembers').any(
+      (m) =>
+          m['user'] == _meId &&
+          m['division'] == division &&
+          (m['role'] == 'admin' || m['role'] == 'supervisor'),
+    );
+    if (_roleIn(project.id) == null || !lead) {
+      throw const ApiException(
+        403,
+        'Only a division admin or supervisor can duplicate a project',
+      );
+    }
+    final team = copy == CopyMode.tasks
+        ? const <NewMember>[]
+        : [
+            for (final m in _list('projectMembers'))
+              if (m['project'] == project.id && m['user'] != _meId)
+                (
+                  userId: m['user'] as int,
+                  role: m['role'] == 'owner' ? 'member' : m['role'] as String,
+                ),
+          ];
+    final tab = await createProject(
+      division,
+      name,
+      description: description,
+      dueDate: dueDate,
+      members: team,
+    );
+    final kept = {_meId, for (final m in team) m.userId};
+    final newIds = <int, int>{};
+    final live = [
+      for (final MapEntry(key: id, value: t) in _tasks.entries)
+        // A sub-task of an archived task goes with it (0029).
+        if (_place[id]!.project == project.id &&
+            (t.parentId == null || _tasks.containsKey(t.parentId)))
+          t,
+    ]..sort((a, b) => (a.parentId ?? 0).compareTo(b.parentId ?? 0));
+    for (final t in live) {
+      final id = newIds[t.id] = ++_nextId;
+      _place[id] = (division: division, project: tab.id);
+      _tasks[id] = Task(
+        id: id,
+        name: t.name,
+        status: TaskStatus.waiting,
+        priority: t.priority,
+        description: t.description,
+        creatorId: _meId,
+        proofRule: t.proofRule,
+        parentId: t.parentId == null ? null : newIds[t.parentId],
+        assigneeId: copy == CopyMode.assignees && kept.contains(t.assigneeId)
+            ? t.assigneeId
+            : null,
+        reviewerId: copy == CopyMode.assignees && kept.contains(t.reviewerId)
+            ? t.reviewerId
+            : null,
+      );
+    }
+    return tab;
+  }
+
+  /// The server's Cancel (v2-A14): the owner only; it leaves `myTabs`.
+  @override
+  Future<void> cancelProject(TaskTab project) async {
+    if (_roleIn(project.id) != 'owner') {
+      throw const ApiException(403, 'Only the owner can do this');
+    }
+    _assertOpen(project.id);
+    _project(project.id)['status'] = 'cancelled';
+  }
+
   @override
   Future<Member> addMember(
     TaskTab project,

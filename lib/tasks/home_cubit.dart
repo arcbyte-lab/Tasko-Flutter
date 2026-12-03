@@ -384,6 +384,14 @@ class HomeCubit extends Cubit<HomeState> {
     );
   }
 
+  /// Cancel [project] (v2-B17, 0029): the owner only. It leaves the chips,
+  /// the calendar, the counts and My Tasks; Home moves off it if it was
+  /// open. Throws the server's refusal for the sheet to show.
+  Future<void> cancelProject(TaskTab project) async {
+    await _api.cancelProject(project);
+    await reloadTabs();
+  }
+
   /// Fetches the active tab's tasks and the unread count again, after a
   /// sheet or screen closes.
   Future<void> reload() async {

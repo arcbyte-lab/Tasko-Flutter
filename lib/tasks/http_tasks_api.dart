@@ -307,6 +307,49 @@ class HttpTasksApi implements TasksApi {
   );
 
   @override
+  Future<ProjectInfo> projectInfo(TaskTab project) async =>
+      _projectInfo(await _get('/projects/${project.id}'));
+
+  @override
+  Future<ProjectInfo> updateProject(
+    TaskTab project, {
+    String? name,
+    String? description,
+    DateTime? dueDate,
+    bool clearDueDate = false,
+  }) async {
+    await _send('PATCH', '/projects/${project.id}', {
+      'name': ?name,
+      'description': ?description,
+      if (clearDueDate)
+        'dueDate': null
+      else
+        'dueDate': ?dueDate?.toIso8601String().substring(0, 10),
+    });
+    return projectInfo(project);
+  }
+
+  @override
+  Future<TaskTab> duplicateProject(
+    TaskTab project, {
+    required String name,
+    String? description,
+    DateTime? dueDate,
+    required CopyMode copy,
+  }) async => _tab(
+    await _send('POST', '/projects/${project.id}/clone', {
+      'name': name,
+      'description': ?description,
+      'dueDate': ?dueDate?.toIso8601String().substring(0, 10),
+      'copy': copy.name,
+    }),
+  );
+
+  @override
+  Future<void> cancelProject(TaskTab project) =>
+      _send('POST', '/projects/${project.id}/cancel');
+
+  @override
   Future<List<User>> searchUsers(String q) async => [
     for (final u in await _get('/users?q=${Uri.encodeQueryComponent(q)}'))
       _user(u),
@@ -447,6 +490,30 @@ ProjectStatus? _projectStatus(Object? s) => s is String
         (m) => m[1]!.toUpperCase(),
       )]
     : null;
+
+ProjectInfo _projectInfo(dynamic j) {
+  User? person(dynamic p) => p == null ? null : _user(p);
+  final counts = j['counts'] as Map<String, dynamic>;
+  return ProjectInfo(
+    id: j['id'] as int,
+    name: j['name'] as String,
+    status: _projectStatus(j['status']) ?? ProjectStatus.inProgress,
+    description: j['description'] as String?,
+    dueDate: j['dueDate'] == null
+        ? null
+        : DateTime.parse(j['dueDate'] as String),
+    divisionName: j['division']['name'] as String,
+    owner: person(j['owner']),
+    personInCharge: person(j['personInCharge']),
+    memberCount: j['memberCount'] as int,
+    counts: {
+      TaskStatus.waiting: counts['waiting'] as int? ?? 0,
+      TaskStatus.inProgress: counts['in_progress'] as int? ?? 0,
+      TaskStatus.review: counts['review'] as int? ?? 0,
+      TaskStatus.done: counts['done'] as int? ?? 0,
+    },
+  );
+}
 
 Member _member(dynamic j) => Member(
   _user(j['user']),
