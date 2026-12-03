@@ -253,6 +253,17 @@
       "status": "in_progress",
       "why": "an empty project, with no due date",
       "slug": "infra"
+    },
+    {
+      "id": 6,
+      "name": "brand-refresh",
+      "description": "New logo, colours and landing page for the 2027 launch.",
+      "division": 1,
+      "creator": 2,
+      "status": "in_progress",
+      "dueInDays": 23,
+      "why": "the project F3's frames hold: its menu, info, team, duplicate and cancel; Mira is not in it, so her home is unchanged",
+      "slug": "brand-refresh"
     }
   ],
   "projectMembers": [
@@ -367,6 +378,38 @@
       "role": "member",
       "why": "a member of the empty project",
       "slug": "infra-fajar"
+    },
+    {
+      "id": 15,
+      "user": 2,
+      "project": 6,
+      "role": "owner",
+      "why": "owner of the on-hold project: every menu action (F3)",
+      "slug": "brand-ana"
+    },
+    {
+      "id": 16,
+      "user": 4,
+      "project": 6,
+      "role": "person-in-charge",
+      "why": "a PIC and a division lead: edits and duplicates, can't cancel (F3)",
+      "slug": "brand-citra"
+    },
+    {
+      "id": 17,
+      "user": 3,
+      "project": 6,
+      "role": "member",
+      "why": "a plain member: Info, Team and Leave project (F3)",
+      "slug": "brand-budi"
+    },
+    {
+      "id": 18,
+      "user": 5,
+      "project": 6,
+      "role": "viewer",
+      "why": "a viewer: the menu shows only Info and Team (F3)",
+      "slug": "brand-dimas"
     }
   ],
   "tasks": [
@@ -733,6 +776,147 @@
       "why": "one of four tasks on one day",
       "slug": "web-busy-4",
       "code": "TECH-0024"
+    },
+    {
+      "id": 26,
+      "name": "Draft the logo brief",
+      "division": 1,
+      "project": 6,
+      "creator": 2,
+      "assignee": 3,
+      "status": "waiting",
+      "priority": 2,
+      "dueInDays": 5,
+      "why": "waiting: Info counts it (F3)",
+      "slug": "br-waiting",
+      "code": "TECH-0025"
+    },
+    {
+      "id": 27,
+      "name": "Pick a type face",
+      "division": 1,
+      "project": 6,
+      "creator": 2,
+      "status": "waiting",
+      "priority": 1,
+      "why": "waiting, unassigned and undated: a copy stays unassigned in every mode (0029)",
+      "slug": "br-unassigned",
+      "code": "TECH-0026"
+    },
+    {
+      "id": 28,
+      "name": "Collect brand references",
+      "division": 1,
+      "project": 6,
+      "creator": 2,
+      "assignee": 3,
+      "status": "in_progress",
+      "priority": 3,
+      "dueInDays": 3,
+      "why": "in progress: Info counts it; a copy starts as waiting (0029)",
+      "slug": "br-in-progress",
+      "code": "TECH-0027"
+    },
+    {
+      "id": 29,
+      "name": "Approve the colour palette",
+      "division": 1,
+      "project": 6,
+      "creator": 2,
+      "assignee": 3,
+      "reviewer": 4,
+      "proofRule": "image",
+      "status": "review",
+      "priority": 3,
+      "dueInDays": 1,
+      "why": "in review with a reviewer: \"tasks, team and assignees\" keeps both (0029)",
+      "slug": "br-review",
+      "code": "TECH-0028"
+    },
+    {
+      "id": 30,
+      "name": "Audit the old brand",
+      "division": 1,
+      "project": 6,
+      "creator": 2,
+      "assignee": 3,
+      "status": "done",
+      "priority": 2,
+      "dueInDays": -4,
+      "completedDaysAgo": 4,
+      "why": "done: Info counts it; a copy starts as waiting, with no due date (0029)",
+      "slug": "br-done",
+      "code": "TECH-0029"
+    },
+    {
+      "id": 31,
+      "name": "Build the landing page",
+      "division": 1,
+      "project": 6,
+      "creator": 2,
+      "assignee": 3,
+      "status": "waiting",
+      "priority": 3,
+      "dueInDays": 10,
+      "why": "a parent with sub-tasks: a copy keeps them under it (0029)",
+      "slug": "br-parent",
+      "code": "TECH-0030"
+    },
+    {
+      "id": 32,
+      "name": "Write the hero copy",
+      "division": 1,
+      "project": 6,
+      "creator": 2,
+      "parent": 31,
+      "assignee": 3,
+      "status": "waiting",
+      "priority": 2,
+      "why": "a sub-task: Info doesn't count it, as Home doesn't",
+      "slug": "br-sub-copy",
+      "code": "TECH-0031"
+    },
+    {
+      "id": 33,
+      "name": "Set up the page template",
+      "division": 1,
+      "project": 6,
+      "creator": 2,
+      "parent": 31,
+      "assignee": 3,
+      "status": "done",
+      "priority": 2,
+      "completedDaysAgo": 1,
+      "why": "a done sub-task: Info doesn't count it; a copy starts it as waiting",
+      "slug": "br-sub-done",
+      "code": "TECH-0032"
+    },
+    {
+      "id": 34,
+      "name": "Old mascot sketches",
+      "division": 1,
+      "project": 6,
+      "creator": 2,
+      "assignee": 3,
+      "status": "waiting",
+      "priority": 1,
+      "archivedDaysAgo": 6,
+      "why": "archived: Info doesn't count it and Duplicate skips it (0029)",
+      "slug": "br-archived",
+      "code": "TECH-0033"
+    },
+    {
+      "id": 35,
+      "name": "Mascot colour tests",
+      "division": 1,
+      "project": 6,
+      "creator": 2,
+      "parent": 34,
+      "status": "waiting",
+      "priority": 1,
+      "why": "a sub-task of an archived task: Duplicate skips it with its parent (0029)",
+      "slug": "br-archived-sub",
+      "code": "TECH-0034"
     }
   ],
   "personalTasks": [

@@ -24,6 +24,9 @@ class FixtureTasksApi implements TasksApi {
        _today = DateTime(today.year, today.month, today.day) {
     _meId = idOf('users', viewer);
     for (final t in _list('tasks')) {
+      // ponytail: an archived task is left out everywhere, as the server's
+      // lists do; its detail isn't modelled until a test needs it.
+      if (t['archivedDaysAgo'] != null) continue;
       _tasks[t['id'] as int] = _teamTask(t);
       _place[t['id'] as int] = (
         division: t['division'] as int,
@@ -117,6 +120,7 @@ class FixtureTasksApi implements TasksApi {
     creatorId: t['creator'] as int,
     proofRule: ProofKind.fromName(t['proofRule']),
     reviewerId: t['reviewer'] as int?,
+    parentId: t['parent'] as int?,
     code: t['code'] as String?,
     completedAt: _day(
       t['completedDaysAgo'] == null ? null : -(t['completedDaysAgo'] as int),
@@ -364,7 +368,10 @@ class FixtureTasksApi implements TasksApi {
     final tab = _tabOf(t);
     return TaskDetail(
       tab: tab,
-      subtasks: const [],
+      subtasks: [
+        for (final x in (t.personal ? _personal : _tasks).values)
+          if (x.parentId == t.id) x,
+      ],
       comments: [...?_comments[t.id]],
       assignee: t.assigneeId == null ? null : _user(t.assigneeId!),
       proof: _proofs[t.id]?.firstOrNull,
