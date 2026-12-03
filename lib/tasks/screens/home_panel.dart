@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/toast.dart';
-import '../../notifications/notifications_screen.dart';
+import '../../notifications/notifications_sheet.dart';
 import '../home_cubit.dart';
 import '../models.dart';
 import '../tasks_api.dart';
@@ -187,7 +187,7 @@ class HomePanel extends StatelessWidget {
               onHoldProject: (project, chip) =>
                   openProjectMenu(context, state, project, chip),
               onNotifications: () async {
-                final project = await openNotifications(context);
+                final project = await showNotificationsSheet(context);
                 // Someone may have added the viewer to a project (decision 0010).
                 await cubit.reloadTabs();
                 await cubit.reload();
