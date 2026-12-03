@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/account/account_tab.dart';
 import 'package:tasko/account/change_password_page.dart';
 import 'package:tasko/core/theme/app_theme.dart';
+import 'package:tasko/core/theme/appearance_cubit.dart';
 import 'package:tasko/tasks/tasks_api.dart';
 import 'package:tasko/widgets/back_pill.dart';
 
@@ -137,11 +138,14 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(
-        theme: darkTheme,
-        home: RepositoryProvider<TasksApi>.value(
-          value: fixtureApi(today: today),
-          child: Scaffold(body: AccountTab(onLogOut: () {})),
+      BlocProvider(
+        create: (_) => AppearanceCubit(),
+        child: MaterialApp(
+          theme: darkTheme,
+          home: RepositoryProvider<TasksApi>.value(
+            value: fixtureApi(today: today),
+            child: Scaffold(body: AccountTab(onLogOut: () {})),
+          ),
         ),
       ),
     );
