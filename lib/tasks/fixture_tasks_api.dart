@@ -535,7 +535,59 @@ class FixtureTasksApi implements TasksApi {
     String name, {
     String? description,
     DateTime? dueDate,
-  }) => throw UnimplementedError('Projects (F3)');
+    List<NewMember> members = const [],
+  }) async {
+    final lead = _list('divisionMembers').any(
+      (m) =>
+          m['user'] == _meId &&
+          m['division'] == divisionId &&
+          (m['role'] == 'admin' || m['role'] == 'supervisor'),
+    );
+    if (!lead) {
+      throw const ApiException(
+        403,
+        'Only a division admin or supervisor can create a project',
+      );
+    }
+    if (name.trim().isEmpty) {
+      throw const ApiException(400, 'name must be a non-empty string');
+    }
+    final seen = <int>{};
+    for (final m in members) {
+      if (m.role == 'owner') {
+        throw const ApiException(
+          422,
+          'A project has one owner: make someone owner by handing it over',
+        );
+      }
+      if (m.userId == _meId || !seen.add(m.userId)) {
+        throw const ApiException(
+          400,
+          'a member is the creator or listed twice',
+        );
+      }
+      if (!_list('users').any((u) => u['id'] == m.userId)) {
+        throw const ApiException(404, 'No such user');
+      }
+    }
+    final id = _list('projects').length + 1;
+    final p = <String, dynamic>{
+      'id': id,
+      'name': name.trim(),
+      'description': description,
+      'division': divisionId,
+      'creator': _meId,
+      'status': 'planning',
+      'dueInDays': dueDate?.difference(_today).inDays,
+    };
+    _list('projects').add(p);
+    _list('projectMembers').addAll([
+      {'user': _meId, 'project': id, 'role': 'owner'},
+      for (final m in members)
+        {'user': m.userId, 'project': id, 'role': m.role},
+    ]);
+    return _projectTab(p, 'owner');
+  }
 
   @override
   Future<Member> addMember(

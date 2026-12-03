@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../core/toast.dart';
+import '../create_project_cubit.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../models.dart';
@@ -7,13 +11,15 @@ import '../tasks_api.dart';
 import '../widgets/pickers.dart';
 import '../../widgets/chips.dart';
 
-/// Opens the new-project sheet (arcbyte decision 0010). [divisions] are the
-/// ones the viewer may create in; the chip to pick one shows only when there
-/// is a choice. Resolves to the new project's tab, or null when dismissed.
+/// Opens the new-project sheet (arcbyte decision 0010) on
+/// [CreateProjectCubit] (v2-B16), in the lead's division (one per user,
+/// 0039). Resolves to the new project's tab, or null when dismissed. Until
+/// v2-B19 draws `home ! create-project-sheet`, it keeps the v1 look.
 Future<TaskTab?> showNewProjectSheet(
   BuildContext context, {
   required TasksApi api,
-  required List<TaskTab> divisions,
+  required TaskTab division,
+  required User me,
   required DateTime today,
 }) => showModalBottomSheet<TaskTab>(
   context: context,
@@ -24,132 +30,99 @@ Future<TaskTab?> showNewProjectSheet(
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
   ),
-  builder: (_) =>
-      V1Screen(NewProjectForm(api: api, divisions: divisions, today: today)),
+  builder: (sheet) => BlocProvider(
+    create: (_) => CreateProjectCubit(
+      api,
+      divisionId: division.id,
+      me: me,
+      onCreated: (tab) => Navigator.pop(sheet, tab),
+    ),
+    child: V1Screen(NewProjectForm(today: today)),
+  ),
 );
 
-/// Name, division, due date, and "done". A refused create surfaces as the
-/// app-wide error toast; the form stays open to try again.
-class NewProjectForm extends StatefulWidget {
-  const NewProjectForm({
-    super.key,
-    required this.api,
-    required this.divisions,
-    required this.today,
-  });
+/// Name, due date, and "done". A refused create toasts; the sheet stays open
+/// to try again.
+class NewProjectForm extends StatelessWidget {
+  const NewProjectForm({super.key, required this.today});
 
-  final TasksApi api;
-  final List<TaskTab> divisions;
   final DateTime today;
 
   @override
-  State<NewProjectForm> createState() => _NewProjectFormState();
-}
-
-class _NewProjectFormState extends State<NewProjectForm> {
-  var _name = '';
-  late var _division = widget.divisions.first;
-  DateTime? _due;
-  var _saving = false;
-
-  Future<void> _submit() async {
-    setState(() => _saving = true);
-    try {
-      final tab = await widget.api.createProject(
-        _division.id,
-        _name.trim(),
-        dueDate: _due,
-      );
-      if (mounted) Navigator.pop(context, tab);
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      20,
-      0,
-      20,
-      16 + MediaQuery.viewInsetsOf(context).bottom,
-    ),
-    child: SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            autofocus: true,
-            onChanged: (v) => setState(() => _name = v),
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: V1Colors.foreground,
-            ),
-            decoration: const InputDecoration.collapsed(
-              hintText: 'new project',
-              hintStyle: TextStyle(color: V1Colors.placeholder),
-            ),
-          ),
-          const SizedBox(height: 32),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+  Widget build(BuildContext context) {
+    final cubit = context.read<CreateProjectCubit>();
+    final s = context.watch<CreateProjectCubit>().state;
+    return BlocListener<CreateProjectCubit, CreateProjectState>(
+      listenWhen: (a, b) => !a.failed && b.failed,
+      listener: (context, _) =>
+          showToast(context, "Couldn't create the project"),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          16 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (widget.divisions.length > 1)
-                PopupMenuButton<TaskTab>(
-                  tooltip: 'Division',
-                  position: PopupMenuPosition.under,
-                  onSelected: (d) => setState(() => _division = d),
-                  itemBuilder: (_) => [
-                    for (final d in widget.divisions)
-                      PopupMenuItem(value: d, child: Text(d.name)),
-                  ],
-                  // The menu button handles the tap.
-                  child: IgnorePointer(
-                    child: SheetChip(
-                      icon: Icons.workspaces_outline,
-                      label: _division.name,
-                      onTap: () {},
+              TextField(
+                autofocus: true,
+                onChanged: cubit.nameChanged,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                  color: V1Colors.foreground,
+                ),
+                decoration: const InputDecoration.collapsed(
+                  hintText: 'new project',
+                  hintStyle: TextStyle(color: V1Colors.placeholder),
+                ),
+              ),
+              const SizedBox(height: 32),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  SheetChip(
+                    icon: Icons.calendar_today_outlined,
+                    label: s.dueDate == null
+                        ? 'due date'
+                        : shortDate(s.dueDate!, today),
+                    onTap: () async {
+                      final v = await showPicker<DateTime>(
+                        context,
+                        DueDatePicker(initial: s.dueDate, today: today),
+                      );
+                      if (v != null) cubit.dueDateChanged(v);
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton(
+                  onPressed: s.canSave ? cubit.save : null,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 36),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
+                  child: const Text('done'),
                 ),
-              SheetChip(
-                icon: Icons.calendar_today_outlined,
-                label: _due == null
-                    ? 'due date'
-                    : shortDate(_due!, widget.today),
-                onTap: () async {
-                  final v = await showPicker<DateTime>(
-                    context,
-                    DueDatePicker(initial: _due, today: widget.today),
-                  );
-                  if (v != null) setState(() => _due = v);
-                },
               ),
             ],
           ),
-          const SizedBox(height: 24),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton(
-              onPressed: _name.trim().isEmpty || _saving ? null : _submit,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 36),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              child: const Text('done'),
-            ),
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

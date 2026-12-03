@@ -22,20 +22,19 @@ void main() {
 
   testWidgets('a division lead creates a project', (tester) async {
     final api = FakeTasksApi(today: now);
-    final divisions = (await api.myTabs()).where(canCreateProject).toList();
+    final division = (await api.myTabs()).firstWhere(canCreateProject);
     TaskTab? made;
     await openFromButton(
       tester,
       (context) async => made = await showNewProjectSheet(
         context,
         api: api,
-        divisions: divisions,
+        division: division,
+        me: await api.me(),
         today: now,
       ),
     );
 
-    // Only one division to choose from, so no division chip.
-    expect(find.byTooltip('Division'), findsNothing);
     final done = find.widgetWithText(FilledButton, 'done');
     expect(tester.widget<FilledButton>(done).onPressed, isNull);
 

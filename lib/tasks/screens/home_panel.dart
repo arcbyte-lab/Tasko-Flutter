@@ -36,7 +36,8 @@ List<CreateAction> createActions(BuildContext context, HomeState state) {
           final tab = await showNewProjectSheet(
             context,
             api: api,
-            divisions: leads,
+            division: leads.first,
+            me: state.user!,
             today: state.today,
           );
           if (tab != null) await cubit.addTab(tab);
