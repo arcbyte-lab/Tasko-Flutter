@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/toast.dart';
+import '../../widgets/user_avatar.dart';
 import '../create_project_cubit.dart';
 import '../members_cubit.dart';
 import '../models.dart';
@@ -12,6 +13,7 @@ import '../project_cubits.dart';
 import '../task_rules.dart';
 import '../tasks_api.dart';
 import '../widgets/pickers.dart';
+import '../widgets/task_badges.dart';
 import '../widgets/team_widgets.dart';
 
 /// A sheet over Home, as the create sheets open (v2 frames).
@@ -768,6 +770,444 @@ class _MemberRow extends StatelessWidget {
             semanticLabel: 'Locked',
           ),
       ],
+    );
+  }
+}
+
+/// A project's status as a badge, in the task badges' colours.
+Widget projectStatusBadge(ProjectStatus s) => switch (s) {
+  ProjectStatus.planning => const StatusBadge(
+    TaskStatus.waiting,
+    text: 'Planning',
+  ),
+  ProjectStatus.inProgress => const StatusBadge(TaskStatus.inProgress),
+  ProjectStatus.completed => const StatusBadge(
+    TaskStatus.done,
+    text: 'Completed',
+  ),
+  ProjectStatus.cancelled => const StatusBadge(
+    TaskStatus.waiting,
+    text: 'Cancelled',
+  ),
+  ProjectStatus.archived => const StatusBadge(
+    TaskStatus.waiting,
+    text: 'Archived',
+  ),
+};
+
+/// "Oct 30 · 23 days left", "Oct 30 · due today", "Oct 3 · 4 days overdue".
+String dueSummary(DateTime due, DateTime today) {
+  final days = dateOnly(due).difference(dateOnly(today)).inDays;
+  final when = switch (days) {
+    0 => 'due today',
+    1 => '1 day left',
+    -1 => '1 day overdue',
+    > 1 => '$days days left',
+    _ => '${-days} days overdue',
+  };
+  return '${shortDate(due, today)} · $when';
+}
+
+/// Project info (v2-B20, frame `home ! project-on-hold ! info-sheet`): the
+/// name and status, the description, progress over top-level live tasks
+/// (owner, 2026-12-03), the counts by status, due and division, then who
+/// runs it; "n members" opens the team.
+Future<void> showProjectInfoSheet(
+  BuildContext context, {
+  required ProjectInfo info,
+  required DateTime today,
+  required int meId,
+  required VoidCallback onTeam,
+}) => _sheet<void>(
+  context,
+  (_) => ProjectInfoSheet(info: info, today: today, meId: meId, onTeam: onTeam),
+);
+
+class ProjectInfoSheet extends StatelessWidget {
+  const ProjectInfoSheet({
+    super.key,
+    required this.info,
+    required this.today,
+    required this.meId,
+    required this.onTeam,
+  });
+
+  final ProjectInfo info;
+  final DateTime today;
+  final int meId;
+  final VoidCallback onTeam;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final muted = TextStyle(fontSize: 15, color: c.textMuted);
+    final strong = TextStyle(fontSize: 15, color: c.textDefault);
+    final share = info.total == 0 ? 0.0 : info.done / info.total;
+    Widget row(String label, String value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Text(label, style: muted),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(value, textAlign: TextAlign.end, style: strong),
+          ),
+        ],
+      ),
+    );
+    Widget chip(Widget child, {VoidCallback? onTap}) => Material(
+      color: c.surfaceRaised,
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
+          child: child,
+        ),
+      ),
+    );
+    Widget person(String role, User u) => chip(
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          UserAvatar(u, mine: u.id == meId, size: 22),
+          const SizedBox(width: 6),
+          Text(
+            '$role · ${u.id == meId ? 'Me' : u.name}',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: c.textDefault,
+            ),
+          ),
+        ],
+      ),
+    );
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(15, 0, 15, 8),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _Label('PROJECT INFO'),
+              const SizedBox(height: 16),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      info.name,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        color: c.textStrong,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  projectStatusBadge(info.status),
+                ],
+              ),
+              if (info.description case final d?) ...[
+                const SizedBox(height: 6),
+                Text(d, style: muted),
+              ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Text('Progress', style: muted),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      textAlign: TextAlign.end,
+                      info.total == 0
+                          ? 'No tasks yet'
+                          : '${info.done} of ${info.total} tasks · '
+                                '${(share * 100).round()}%',
+                      style: strong,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(
+                  value: share,
+                  minHeight: 6,
+                  color: c.actionPrimary,
+                  backgroundColor: c.surfaceRaised,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 6,
+                runSpacing: 10,
+                children: [
+                  for (final s in [
+                    TaskStatus.waiting,
+                    TaskStatus.inProgress,
+                    TaskStatus.review,
+                    TaskStatus.done,
+                  ])
+                    StatusBadge(
+                      s,
+                      text: '${StatusBadge.label(s)} ${info.counts[s] ?? 0}',
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              row(
+                'Due',
+                info.dueDate == null
+                    ? 'No due date'
+                    : dueSummary(info.dueDate!, today),
+              ),
+              row('Division', info.divisionName),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (info.owner case final o?) person('Owner', o),
+                  if (info.personInCharge case final p?) person('PIC', p),
+                  chip(
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 4, 0, 4),
+                      child: Text(
+                        '${info.memberCount} member${info.memberCount == 1 ? '' : 's'}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: c.actionPrimary,
+                        ),
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      onTeam();
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(
+                    'Done',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: c.actionPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Duplicate project (v2-B20, frames `home ! project-on-hold !
+/// clone-project-sheet` and its copy modes) on [DuplicateProjectCubit]
+/// (v2-B17, 0029): the copy's name and description, COPY with its three
+/// choices, a due date (a day), and Duplicate. Resolves to the copy's tab.
+Future<TaskTab?> showDuplicateProjectSheet(
+  BuildContext context, {
+  required TasksApi api,
+  required TaskTab project,
+  required DateTime today,
+}) => _sheet<TaskTab>(
+  context,
+  (sheet) => BlocProvider(
+    create: (_) => DuplicateProjectCubit(
+      api,
+      project,
+      onCreated: (copy) => Navigator.pop(sheet, copy),
+    ),
+    child: DuplicateProjectForm(today: today),
+  ),
+);
+
+class DuplicateProjectForm extends StatefulWidget {
+  const DuplicateProjectForm({super.key, required this.today});
+
+  final DateTime today;
+
+  @override
+  State<DuplicateProjectForm> createState() => _DuplicateProjectFormState();
+}
+
+class _DuplicateProjectFormState extends State<DuplicateProjectForm> {
+  late final _name = TextEditingController(
+    text: context.read<DuplicateProjectCubit>().state.name,
+  );
+  final _description = TextEditingController();
+
+  static const _modes = [
+    (CopyMode.tasks, 'Tasks only'),
+    (CopyMode.team, 'Tasks and team'),
+    (CopyMode.assignees, 'Tasks, team and assignees'),
+  ];
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final cubit = context.read<DuplicateProjectCubit>();
+    final s = context.watch<DuplicateProjectCubit>().state;
+    return BlocListener<DuplicateProjectCubit, ProjectFormState>(
+      listenWhen: (a, b) => !a.failed && b.failed,
+      listener: (context, _) =>
+          showToast(context, "Couldn't duplicate the project"),
+      child: _SheetBody(
+        children: [
+          const _Label('DUPLICATE PROJECT'),
+          const SizedBox(height: 16),
+          _TitleNote(
+            name: _name,
+            description: _description,
+            onName: cubit.nameChanged,
+            onDescription: cubit.descriptionChanged,
+          ),
+          const SizedBox(height: 16),
+          const _Label('COPY'),
+          RadioGroup<CopyMode>(
+            groupValue: s.copy,
+            onChanged: (m) => cubit.copyChanged(m!),
+            child: Column(
+              children: [
+                for (final (mode, label) in _modes)
+                  InkWell(
+                    onTap: () => cubit.copyChanged(mode),
+                    child: SizedBox(
+                      height: 47,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              label,
+                              style: TextStyle(
+                                fontSize: 15,
+                                color: c.textDefault,
+                              ),
+                            ),
+                          ),
+                          Radio<CopyMode>(
+                            value: mode,
+                            activeColor: c.actionPrimary,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          _Toolbar(
+            picked: _dueLine(s.dueDate, widget.today),
+            dueSet: s.dueDate != null,
+            peopleSet: s.copy != CopyMode.tasks,
+            onDueDate: () async {
+              final v = await showPicker<DateTime>(
+                context,
+                DueDatePicker(
+                  initial: s.dueDate,
+                  today: widget.today,
+                  withTime: false,
+                ),
+              );
+              if (v != null) cubit.dueDateChanged(v);
+            },
+            peopleTooltip: 'Team comes along',
+            onPeople: null,
+            action: 'Duplicate',
+            onAction: cubit.canSave ? cubit.save : null,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Cancel project (v2-B20, frame `home ! project-on-hold !
+/// cancel-project-sheet`, 0029): what happens, then Keep project or Cancel
+/// project. Resolves to true when confirmed.
+Future<bool> showCancelProjectSheet(
+  BuildContext context, {
+  required ProjectInfo info,
+}) async =>
+    await _sheet<bool>(context, (_) => CancelProjectSheet(info: info)) ?? false;
+
+class CancelProjectSheet extends StatelessWidget {
+  const CancelProjectSheet({super.key, required this.info});
+
+  final ProjectInfo info;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final open = info.total - info.done;
+    Widget action(String label, Color color, bool value) => TextButton(
+      onPressed: () => Navigator.pop(context, value),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+          color: color,
+        ),
+      ),
+    );
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(15, 0, 15, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _Label('CANCEL PROJECT'),
+            const SizedBox(height: 16),
+            Text(
+              'Cancel “${info.name}”?',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w500,
+                color: c.textStrong,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'It moves to Cancelled with $open task${open == 1 ? '' : 's'} '
+              'still open. The team keeps read access.',
+              style: TextStyle(fontSize: 15, color: c.textMuted),
+            ),
+            const SizedBox(height: 16),
+            // Wraps rather than overflow with large text.
+            Wrap(
+              alignment: WrapAlignment.end,
+              children: [
+                action('Keep project', c.textMuted, false),
+                action('Cancel project', c.actionDanger, true),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

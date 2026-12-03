@@ -117,13 +117,12 @@ void main() {
     expect(find.text('Add member'), findsOneWidget);
   });
 
-  testWidgets('an item whose sheet comes in phase 5 says so', (tester) async {
+  testWidgets('Open info opens the info sheet (v2-B20)', (tester) async {
     await pump(tester);
     await hold(tester, 'tasko-web');
     await tester.tap(find.text('Open info'));
-    await tester.pump();
-    expect(find.text('Project info comes with phase 5'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProjectInfoSheet), findsOneWidget);
   });
 
   test('duplicate needs a lead of the project\'s own division', () {
