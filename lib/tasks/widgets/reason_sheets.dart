@@ -13,17 +13,17 @@ Future<(DateTime, String)?> showExtensionSheet(
   required DateTime today,
 }) => showPicker<(DateTime, String)>(
   context,
-  _ExtensionSheet(currentDue: currentDue, today: today),
+  V1Screen(_ExtensionSheet(currentDue: currentDue, today: today)),
 );
 
 /// "reject": a required reason. Resolves to it, or null when dismissed.
 Future<String?> showRejectSheet(BuildContext context) =>
-    showPicker<String>(context, const _RejectSheet());
+    showPicker<String>(context, const V1Screen(_RejectSheet()));
 
 /// "submit proof": a required http(s) link (arcbyte decision 0007). Resolves
 /// to it, or null when dismissed.
 Future<String?> showProofSheet(BuildContext context) =>
-    showPicker<String>(context, const _ProofSheet());
+    showPicker<String>(context, const V1Screen(_ProofSheet()));
 
 /// "Submitted proofs": every proof of the task, newest first, the top one
 /// tagged Latest (hifi H13).
@@ -31,7 +31,7 @@ Future<void> showProofListSheet(
   BuildContext context,
   List<Proof> proofs,
   DateTime today,
-) => showPicker<void>(context, _ProofList(proofs, today));
+) => showPicker<void>(context, V1Screen(_ProofList(proofs, today)));
 
 class _ProofList extends StatelessWidget {
   const _ProofList(this.proofs, this.today);

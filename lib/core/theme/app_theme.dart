@@ -110,3 +110,19 @@ final ThemeData v1Theme = ThemeData(
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
   ),
 );
+
+/// A v1 screen on the v1 theme, with the v2 tokens of the appearance just
+/// picked riding along for the v2 parts inside it. The app's base theme is v2
+/// (v2-B4); each v1 screen wraps itself until its feature restyles it, and
+/// this goes with the last one.
+class V1Screen extends StatelessWidget {
+  const V1Screen(this.child, {super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: v1Theme.copyWith(extensions: [AppColors.of(context)]),
+    child: child,
+  );
+}

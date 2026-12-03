@@ -29,9 +29,11 @@ Future<bool> showTaskDetailSheet(
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     elevation: 0,
-    builder: (_) => BlocProvider.value(
-      value: cubit,
-      child: _TaskDetailPanel(api: api, today: today),
+    builder: (_) => V1Screen(
+      BlocProvider.value(
+        value: cubit,
+        child: _TaskDetailPanel(api: api, today: today),
+      ),
     ),
   );
   await cubit.close();

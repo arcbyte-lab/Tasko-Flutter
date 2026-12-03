@@ -14,7 +14,7 @@ Future<void> openNotifications(BuildContext context) {
     MaterialPageRoute<void>(
       builder: (_) => BlocProvider(
         create: (_) => NotificationsCubit(api)..load(),
-        child: const _NotificationsPanel(),
+        child: const V1Screen(_NotificationsPanel()),
       ),
     ),
   );

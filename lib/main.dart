@@ -6,7 +6,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' show ClientException;
 
 import 'auth/login_screen.dart';
-import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/appearance_cubit.dart';
 import 'core/toast.dart';
@@ -103,17 +102,8 @@ class _TaskoAppState extends State<TaskoApp> {
       theme: lightTheme,
       darkTheme: darkTheme,
       themeMode: context.watch<AppearanceCubit>().state,
-      // Most screens are still v1 and draw with V1Colors, so they keep the v1
-      // light theme. The v2 tokens ride along, in the mode just picked, for
-      // the v2 parts (the nav bar). ponytail: one wrapper for all of v1; push
-      // it down onto the v1 screens that are left once most are restyled.
-      // Login is v2 (B33) and keeps the v2 theme.
-      builder: (context, child) => api == null
-          ? child!
-          : Theme(
-              data: v1Theme.copyWith(extensions: [AppColors.of(context)]),
-              child: child!,
-            ),
+      // v2 is the base theme for every screen (v2-B4); the v1 screens that
+      // are left wrap themselves in V1Screen until their feature restyles them.
       navigatorKey: _navigator,
       home: _ready == null
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
