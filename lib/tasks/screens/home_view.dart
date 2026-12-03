@@ -319,7 +319,11 @@ class SearchPill extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             hintText: 'Search tasks',
             hintStyle: TextStyle(color: c.textSubtle),
-            prefixIcon: Icon(Icons.search, color: c.iconDefault),
+            // `filter-strip ! search-bar`: icon/default at half opacity.
+            prefixIcon: Icon(
+              Icons.search,
+              color: c.iconDefault.withValues(alpha: 0.5),
+            ),
             prefixIconConstraints: const BoxConstraints(minWidth: 32),
             border: const OutlineInputBorder(
               borderRadius: BorderRadius.all(Radius.circular(100)),

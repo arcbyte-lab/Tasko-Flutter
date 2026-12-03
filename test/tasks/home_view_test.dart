@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/core/theme/app_theme.dart';
+import 'package:tasko/tasks/fixture_tasks_api.dart';
 import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/screens/home_panel.dart';
@@ -10,28 +11,30 @@ import 'package:tasko/tasks/task_rules.dart';
 import 'package:tasko/tasks/tasks_api.dart';
 import 'package:tasko/tasks/widgets/home_calendar.dart';
 
-/// Home v2 (B38, B41): frames `home ! empty`, `home ! default` and
-/// `home ! scrolled-down`. Its listeners are in `home_listeners_test`
-/// (v2-B9); these drawing cases move to the fixture in v2-B10.
+import '../fixture.dart';
+
+/// Home and My Workbench against the frames (v2-B10): `home ! default`,
+/// `home ! scrolled-down`, `home ! empty` and `home ! my-workbench`, each
+/// variant in dark and light, on the fixture. Listeners: `home_listeners_test`.
 void main() {
-  final now = DateTime(2026, 10, 7, 10);
+  final now = DateTime(2026, 10, 7, 10); // a Wednesday
   late HomeCubit cubit;
 
   Future<void> pump(
-    WidgetTester tester, {
-    String? chip = 'tasko-web',
-    FakeTasksApi? api,
+    WidgetTester tester,
+    ThemeData theme, {
+    String viewer = 'mira',
   }) async {
     tester.view.physicalSize = const Size(393 * 3, 1400 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    final fake = api ?? FakeTasksApi(today: now);
-    cubit = HomeCubit(fake, now: () => now);
+    final api = fixtureApi(today: now, viewer: viewer);
+    cubit = HomeCubit(api, now: () => now);
     await tester.pumpWidget(
       MaterialApp(
-        theme: darkTheme,
+        theme: theme,
         home: RepositoryProvider<TasksApi>.value(
-          value: fake,
+          value: api,
           child: BlocProvider.value(
             value: cubit..load().ignore(),
             child: const HomePanel(),
@@ -40,13 +43,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    if (chip != null) {
-      await tester.tap(
-        find.descendant(of: find.byType(TabChips), matching: find.text(chip)),
-      );
-      await tester.pumpAndSettle();
-    }
   }
+
+  Finder list() => find.descendant(
+    of: find.byType(TaskList),
+    matching: find.byType(Scrollable),
+  );
 
   Finder day(int d) => find.bySemanticsLabel(RegExp('^Day $d(,|\$)'));
 
@@ -58,85 +60,153 @@ void main() {
       if (p.foregroundPainter case final DayRingPainter ring) ...ring.marks,
   };
 
-  testWidgets('home: title, name and role, chips, calendar, grouped list, '
-      'and the workbench card', (tester) async {
-    await pump(tester, chip: null);
-    expect(find.text('HOME'), findsOneWidget);
-    expect(find.text('Mira'), findsOneWidget);
-    expect(find.text('Supervisor @tech'), findsOneWidget);
-    final chips = find.descendant(
-      of: find.byType(TabChips),
-      matching: find.byType(Text),
-    );
-    expect(
-      [for (final t in tester.widgetList<Text>(chips)) t.data],
-      ['All Tasks', 'tasko-app', 'tasko-web'],
-      reason: 'no division and no Private chip (0033)',
-    );
-    expect(find.text('October 2026'), findsOneWidget);
-    for (final g in ['OVERDUE', 'TOMORROW', 'LATER']) {
-      expect(find.text(g), findsOneWidget);
-    }
-    expect(find.text('TODAY'), findsNWidgets(2)); // the button and the group
-    expect(find.text('MY WORKBENCH'), findsOneWidget);
-    expect(find.text('In progress'), findsOneWidget);
-    expect(find.text('Overdue'), findsOneWidget);
-  });
+  List<String?> texts(WidgetTester tester, Finder of) => [
+    for (final t in tester.widgetList<Text>(
+      find.descendant(of: of, matching: find.byType(Text)),
+    ))
+      t.data,
+  ];
 
-  testWidgets('days show rings: one arc per kind of task due (H12)', (
-    tester,
-  ) async {
-    await pump(tester);
-    expect(ringOf(tester, 14), isNotEmpty);
-    expect(ringOf(tester, 14), isNot(contains(DayMark.overdue)));
-    expect(ringOf(tester, 3), {DayMark.overdue}); // Fix login redirect
-    expect(ringOf(tester, 10), isEmpty);
-  });
+  const counts = [
+    '4',
+    'In progress',
+    '1',
+    'To review',
+    '3',
+    'Due soon',
+    '1',
+    'Overdue',
+  ];
 
-  testWidgets('an empty home says so (home ! empty)', (tester) async {
-    await pump(tester, chip: null, api: _NoTasks(today: now));
-    expect(find.text('No tasks here'), findsOneWidget);
-    expect(find.text('Tap + to add one'), findsOneWidget);
-  });
+  for (final (mode, theme) in [('dark', darkTheme), ('light', lightTheme)]) {
+    group(mode, () {
+      testWidgets('home ! default: title, name and role, chips, calendar, '
+          'groups and the workbench card', (tester) async {
+        await pump(tester, theme);
+        expect(find.text('HOME'), findsOneWidget);
+        expect(find.text('Mira'), findsOneWidget);
+        expect(find.text('Member @tech'), findsOneWidget);
+        expect(
+          texts(tester, find.byType(TabChips)),
+          ['All Tasks', 'tasko-web', 'tasko-app', 'old-site'],
+          reason: 'no division, no Private, no cancelled project (0033, 0029)',
+        );
+        expect(find.text('October 2026'), findsOneWidget);
+        for (final g in ['OVERDUE', 'TOMORROW', 'LATER']) {
+          expect(find.text(g), findsOneWidget, reason: g);
+        }
+        expect(find.text('TODAY'), findsNWidgets(2)); // the button and group
+        expect(texts(tester, find.byType(WorkbenchCard)), [
+          'MY WORKBENCH',
+          ...counts,
+        ]);
+      });
 
-  testWidgets('loading shows skeleton rows; a failure offers Retry', (
-    tester,
-  ) async {
-    final api = _FailOnce(today: now);
-    tester.view.physicalSize = const Size(393 * 3, 1400 * 3);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-    cubit = HomeCubit(api, now: () => now);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: darkTheme,
-        home: RepositoryProvider<TasksApi>.value(
-          value: api,
-          child: BlocProvider.value(value: cubit, child: const HomePanel()),
-        ),
-      ),
-    );
-    expect(find.byKey(const Key('home-skeleton')), findsOneWidget);
-    await cubit.load().catchError((_) {});
-    await tester.pumpAndSettle();
-    expect(find.text("Couldn't load your tasks"), findsOneWidget);
-    await tester.tap(find.text('Retry'));
-    await tester.pumpAndSettle();
-    expect(find.text('MY WORKBENCH'), findsOneWidget);
-  });
-}
+      testWidgets('days show rings: one arc per kind of task due (0021)', (
+        tester,
+      ) async {
+        await pump(tester, theme);
+        expect(ringOf(tester, 4), {
+          DayMark.overdue,
+          DayMark.review,
+          DayMark.done,
+        });
+        expect(ringOf(tester, 5), {DayMark.done});
+        expect(ringOf(tester, 6), {DayMark.review});
+        expect(ringOf(tester, 7), {DayMark.open, DayMark.review, DayMark.done});
+        expect(ringOf(tester, 13), {DayMark.open}); // four tasks, one kind
+        expect(ringOf(tester, 21), isEmpty);
+      });
 
-/// Every tab empty.
-class _NoTasks extends FakeTasksApi {
-  _NoTasks({required super.today});
+      testWidgets('the list ends in NO DATE and a folded Completed (n)', (
+        tester,
+      ) async {
+        await pump(tester, theme);
+        await tester.scrollUntilVisible(
+          find.text('Completed (4)'),
+          100,
+          scrollable: list(),
+        );
+        expect(find.text('NO DATE'), findsOneWidget);
+        expect(find.text('Clean up old branches'), findsOneWidget);
+        expect(find.text('Book the team room'), findsNothing, reason: 'folded');
+      });
 
-  @override
-  Future<List<Task>> tasksFor(TaskTab tab) async => const [];
+      testWidgets('home ! scrolled-down: the month folds to this week', (
+        tester,
+      ) async {
+        await pump(tester, theme);
+        await tester.drag(list(), const Offset(0, -200));
+        await tester.pumpAndSettle();
+        for (var d = 5; d <= 11; d++) {
+          expect(day(d), findsOneWidget, reason: 'Oct $d');
+        }
+        expect(day(4), findsNothing);
+        expect(day(12), findsNothing);
+      });
+
+      testWidgets('home ! empty: All Tasks only, no rings, the message', (
+        tester,
+      ) async {
+        await pump(tester, theme, viewer: 'indra');
+        expect(texts(tester, find.byType(TabChips)), ['All Tasks']);
+        for (final d in [4, 7, 13]) {
+          expect(ringOf(tester, d), isEmpty, reason: 'Oct $d');
+        }
+        expect(find.text('No tasks here'), findsOneWidget);
+        expect(find.text('Tap + to add one'), findsOneWidget);
+      });
+
+      testWidgets('home ! my-workbench: the counts, the chips, no calendar', (
+        tester,
+      ) async {
+        await pump(tester, theme);
+        await tester.tap(find.byType(WorkbenchCard));
+        await tester.pumpAndSettle();
+        expect(find.text('MY WORKBENCH'), findsOneWidget);
+        expect(texts(tester, find.byType(WorkloadRow)), counts);
+        expect(texts(tester, find.byType(TabChips)), [
+          'My Tasks',
+          'Private',
+          'tasko-web',
+          'tasko-app',
+          'old-site',
+        ]);
+        expect(find.byType(HomeCalendar), findsNothing);
+      });
+
+      testWidgets('loading shows skeleton rows; a failure offers Retry', (
+        tester,
+      ) async {
+        final api = _FailOnce(fixtureJson(), today: now);
+        tester.view.physicalSize = const Size(393 * 3, 1400 * 3);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        cubit = HomeCubit(api, now: () => now);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: RepositoryProvider<TasksApi>.value(
+              value: api,
+              child: BlocProvider.value(value: cubit, child: const HomePanel()),
+            ),
+          ),
+        );
+        expect(find.byKey(const Key('home-skeleton')), findsOneWidget);
+        await cubit.load().catchError((_) {});
+        await tester.pumpAndSettle();
+        expect(find.text("Couldn't load your tasks"), findsOneWidget);
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+        expect(find.text('MY WORKBENCH'), findsOneWidget);
+      });
+    });
+  }
 }
 
 /// Fails the first `me()`, as when the phone is offline.
-class _FailOnce extends FakeTasksApi {
-  _FailOnce({required super.today});
+class _FailOnce extends FixtureTasksApi {
+  _FailOnce(super.json, {required super.today}) : super.fromJson();
 
   var _failed = false;
 
