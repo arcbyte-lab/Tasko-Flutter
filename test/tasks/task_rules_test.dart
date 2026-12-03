@@ -6,7 +6,7 @@ Task task(
   TaskStatus status, {
   int id = 1,
   DateTime? due,
-  String? proof,
+  ProofKind? proof,
   bool personal = false,
   int? assignee,
 }) => Task(
@@ -14,7 +14,7 @@ Task task(
   name: 't$id',
   status: status,
   dueDate: due,
-  requiredProofType: proof,
+  proofRule: proof,
   personal: personal,
   assigneeId: assignee,
 );
@@ -185,7 +185,7 @@ void main() {
 
     test('proof required: asks for the proof first', () {
       expect(
-        () => statusAfterTick(task(TaskStatus.waiting, proof: 'image')),
+        () => statusAfterTick(task(TaskStatus.waiting, proof: ProofKind.image)),
         throwsA(isA<ProofRequired>()),
       );
     });
@@ -193,7 +193,7 @@ void main() {
     test('proof required, with a link: review', () {
       expect(
         statusAfterTick(
-          task(TaskStatus.waiting, proof: 'image'),
+          task(TaskStatus.waiting, proof: ProofKind.image),
           proofUrl: 'https://example.com/shot.png',
         ),
         TaskStatus.review,
@@ -221,7 +221,7 @@ void main() {
         DetailAction.markDone,
       );
       expect(
-        a(task(TaskStatus.inProgress, assignee: me, proof: 'image')),
+        a(task(TaskStatus.inProgress, assignee: me, proof: ProofKind.image)),
         DetailAction.submitProof,
       );
       expect(

@@ -245,7 +245,7 @@ class FakeTasksApi implements TasksApi {
         priority: done.priority,
         dueDate: next,
         assigneeId: done.assigneeId,
-        requiredProofType: done.requiredProofType,
+        proofRule: done.proofRule,
         status: TaskStatus.waiting,
         repeat: Repeat(
           every: r.every,
@@ -823,7 +823,7 @@ class FakeTasksApi implements TasksApi {
       Priority priority,
       TaskStatus status,
       int? due, {
-      String? proof,
+      ProofKind? proof,
       String? note,
       int hour = 0,
       int assignee = 1,
@@ -835,7 +835,7 @@ class FakeTasksApi implements TasksApi {
         priority: priority,
         status: status,
         dueDate: due == null ? null : day(due, hour),
-        requiredProofType: proof,
+        proofRule: proof,
         description: note,
         assigneeId: assignee,
         code: tab == taskoWeb
@@ -918,13 +918,21 @@ class FakeTasksApi implements TasksApi {
       inProgress,
       -4,
       hour: 17,
-      proof: 'image',
+      proof: ProofKind.image,
       note:
           'After login, users land on /home instead of the page they came '
           'from. Keep the return URL and redirect back.',
     );
     t(taskoWeb, 'Write onboarding copy', medium, waiting, 0);
-    t(taskoWeb, 'Review PR #42', high, review, 0, proof: 'image', assignee: 3);
+    t(
+      taskoWeb,
+      'Review PR #42',
+      high,
+      review,
+      0,
+      proof: ProofKind.image,
+      assignee: 3,
+    );
     t(taskoWeb, 'Deploy staging', high, waiting, 1);
     t(
       taskoWeb,
@@ -932,11 +940,11 @@ class FakeTasksApi implements TasksApi {
       medium,
       waiting,
       2,
-      proof: 'image',
+      proof: ProofKind.image,
     );
     t(taskoWeb, 'Design empty state', low, waiting, 7);
     t(taskoWeb, 'Fix navbar on mobile', high, inProgress, 7);
-    t(taskoWeb, 'QA checkout flow', medium, review, 7, proof: 'file');
+    t(taskoWeb, 'QA checkout flow', medium, review, 7, proof: ProofKind.file);
     t(taskoWeb, 'Write release notes', medium, waiting, 7);
     t(taskoWeb, 'Add 404 page', low, waiting, 7);
     t(taskoWeb, 'Update favicon', low, inProgress, 13);

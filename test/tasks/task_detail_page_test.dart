@@ -13,32 +13,36 @@ void main() {
   const ana = User(id: 2, name: 'Ana');
   const web = TaskTab(TabKind.project, 2, 'tasko-web');
 
-  Task task(TaskStatus s, {String? proof, int? parentId, int assignee = 1}) =>
-      Task(
-        id: 42,
-        name: 'Fix login redirect',
-        code: 'TW-0042',
-        status: s,
-        priority: Priority.urgent,
-        dueDate: DateTime(2026, 10, 3, 17),
-        assigneeId: assignee,
-        requiredProofType: proof,
-        parentId: parentId,
-      );
+  Task task(
+    TaskStatus s, {
+    ProofKind? proof,
+    int? parentId,
+    int assignee = 1,
+  }) => Task(
+    id: 42,
+    name: 'Fix login redirect',
+    code: 'TW-0042',
+    status: s,
+    priority: Priority.urgent,
+    dueDate: DateTime(2026, 10, 3, 17),
+    assigneeId: assignee,
+    proofRule: proof,
+    parentId: parentId,
+  );
 
-  Task sub(int id, String name, TaskStatus s, {String? proof}) => Task(
+  Task sub(int id, String name, TaskStatus s, {ProofKind? proof}) => Task(
     id: id,
     name: name,
     status: s,
     assigneeId: id.isEven ? 2 : 1,
     parentId: 42,
-    requiredProofType: proof,
+    proofRule: proof,
   );
 
   final subtasks = [
     sub(51, 'Reproduce on Safari', TaskStatus.done),
     sub(52, 'Store return URL', TaskStatus.waiting),
-    sub(53, 'Add redirect test', TaskStatus.waiting, proof: 'image'),
+    sub(53, 'Add redirect test', TaskStatus.waiting, proof: ProofKind.image),
   ];
 
   TaskDetailState loaded(
@@ -138,8 +142,8 @@ void main() {
     for (final (status, proof, label) in [
       (TaskStatus.waiting, null, 'Start Working'),
       (TaskStatus.inProgress, null, 'Mark done'),
-      (TaskStatus.inProgress, 'image', 'Submit proof'),
-      (TaskStatus.review, 'image', 'Waiting for review'),
+      (TaskStatus.inProgress, ProofKind.image, 'Submit proof'),
+      (TaskStatus.review, ProofKind.image, 'Waiting for review'),
     ]) {
       await show(tester, loaded(task(status, proof: proof)));
       expect(find.byKey(ValueKey('stepper-${status.name}')), findsOneWidget);
@@ -154,7 +158,7 @@ void main() {
   testWidgets('a reviewer gets Approve and Reject', (tester) async {
     await show(
       tester,
-      loaded(task(TaskStatus.review, proof: 'image'), canReview: true),
+      loaded(task(TaskStatus.review, proof: ProofKind.image), canReview: true),
     );
     expect(button('Approve'), findsOneWidget);
     expect(button('Reject'), findsOneWidget);
@@ -204,7 +208,10 @@ void main() {
 
     await show(
       tester,
-      loaded(task(TaskStatus.inProgress, proof: 'image'), subs: subtasks),
+      loaded(
+        task(TaskStatus.inProgress, proof: ProofKind.image),
+        subs: subtasks,
+      ),
     );
     expect(enabled(tester, 'Submit proof'), isFalse);
 

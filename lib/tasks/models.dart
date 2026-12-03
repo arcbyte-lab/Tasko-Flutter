@@ -26,9 +26,23 @@ enum Priority {
 
 enum RepeatUnit { day, week, month, year }
 
-/// A workspace task's repeat rule (arcbyte decision 0009), as in Santian:
-/// finishing the task makes the server create the next one, due one step
-/// later, and the rule moves onto it.
+/// What proof a task asks for, and what a proof is (arcbyte decision 0030).
+/// A task with no proof rule needs no review (0004).
+enum ProofKind {
+  image,
+  file,
+  link;
+
+  /// The server's value; null and unknown values are no rule.
+  static ProofKind? fromName(Object? name) =>
+      name == null ? null : ProofKind.values.asNameMap()[name];
+
+  String get label => '${name[0].toUpperCase()}${name.substring(1)}';
+}
+
+/// A repeat rule: every N units, on weekdays for weekly, ending on a date or
+/// after N times. A [RecurringTask]'s rule and end (0024); still also the
+/// old rule on a task (0009) until the recurring screens move to schedules.
 class Repeat {
   const Repeat({
     this.every = 1,
@@ -64,13 +78,15 @@ class Task {
     this.description,
     this.assigneeId,
     this.creatorId,
-    this.requiredProofType,
+    this.proofRule,
+    this.reviewerId,
     this.personal = false,
     this.code,
     this.parentId,
     this.completedAt,
     this.repeat,
     this.seriesId,
+    this.recurringTaskId,
   });
 
   final int id;
@@ -90,8 +106,13 @@ class Task {
   /// Who made the task; for a personal task, its owner.
   final int? creatorId;
 
-  /// Set means ticking sends the task to review (arcbyte decision 0004).
-  final String? requiredProofType;
+  /// Set means finishing sends the task to review (0004), with this kind of
+  /// proof (0030).
+  final ProofKind? proofRule;
+
+  /// The one person who approves or rejects it; set only when there is a
+  /// [proofRule] (0036).
+  final int? reviewerId;
   final bool personal;
 
   /// `tasks.code`, e.g. "TW-0042". Personal tasks have none.
@@ -108,6 +129,9 @@ class Task {
   /// (arcbyte decision 0012). Null if it never repeated.
   final int? seriesId;
 
+  /// The schedule that created it (0024); null for a one-off task.
+  final int? recurringTaskId;
+
   Task copyWith({
     String? name,
     String? Function()? description,
@@ -119,6 +143,8 @@ class Task {
     DateTime? Function()? completedAt,
     Repeat? Function()? repeat,
     int? Function()? seriesId,
+    ProofKind? Function()? proofRule,
+    int? Function()? reviewerId,
   }) => Task(
     id: id,
     name: name ?? this.name,
@@ -128,14 +154,62 @@ class Task {
     description: description != null ? description() : this.description,
     assigneeId: assigneeId != null ? assigneeId() : this.assigneeId,
     creatorId: creatorId ?? this.creatorId,
-    requiredProofType: requiredProofType,
+    proofRule: proofRule != null ? proofRule() : this.proofRule,
+    reviewerId: reviewerId != null ? reviewerId() : this.reviewerId,
     personal: personal,
     code: code,
     parentId: parentId,
     completedAt: completedAt != null ? completedAt() : this.completedAt,
     repeat: repeat != null ? repeat() : this.repeat,
     seriesId: seriesId != null ? seriesId() : this.seriesId,
+    recurringTaskId: recurringTaskId,
   );
+}
+
+enum RecurringStatus { active, paused, ended }
+
+/// A recurring task is a schedule (arcbyte decision 0024): it creates one
+/// occurrence at a time on its dates, whether the last one is done or not.
+/// Only a division's leads run it. Its [creatorId] reviews its occurrences
+/// (0036).
+class RecurringTask {
+  const RecurringTask({
+    required this.id,
+    required this.divisionId,
+    required this.creatorId,
+    required this.name,
+    required this.rule,
+    this.description,
+    this.priority = Priority.medium,
+    this.proofRule,
+    this.assigneeId,
+    this.dueTime,
+    this.runCount = 0,
+    this.nextRunAt,
+    this.status = RecurringStatus.active,
+    this.pausedAt,
+  });
+
+  final int id;
+  final int divisionId;
+  final int creatorId;
+  final String name;
+  final String? description;
+  final Priority priority;
+  final ProofKind? proofRule;
+
+  /// Null once the assignee left; the schedule keeps running.
+  final int? assigneeId;
+
+  /// Every, unit and weekdays; `until` and `count` are its end.
+  final Repeat rule;
+
+  /// "HH:MM", the occurrences' due time.
+  final String? dueTime;
+  final int runCount;
+  final DateTime? nextRunAt;
+  final RecurringStatus status;
+  final DateTime? pausedAt;
 }
 
 /// One occurrence of a repeating task, and how it went. [onTime] is null
@@ -183,7 +257,14 @@ enum TabKind { myTasks, allTasks, private, division, project }
 /// A tab on the home screen: `private`, a division, or a project
 /// (arcbyte decision 0002).
 class TaskTab {
-  const TaskTab(this.kind, this.id, this.name, {this.role, this.divisionId});
+  const TaskTab(
+    this.kind,
+    this.id,
+    this.name, {
+    this.role,
+    this.divisionId,
+    this.status,
+  });
 
   final TabKind kind;
   final int id;
@@ -199,6 +280,13 @@ class TaskTab {
   /// of equality.
   final int? divisionId;
 
+  /// A project's status; null on the other tabs, and from a server that does
+  /// not send it yet. Not part of equality.
+  final ProjectStatus? status;
+
+  /// A cancelled project is read-only (0029).
+  bool get cancelled => status == ProjectStatus.cancelled;
+
   static const private = TaskTab(TabKind.private, 0, 'private');
   static const myTasks = TaskTab(TabKind.myTasks, 0, 'my tasks');
   static const allTasks = TaskTab(TabKind.allTasks, 0, 'all tasks');
@@ -211,16 +299,22 @@ class TaskTab {
   int get hashCode => Object.hash(kind, id);
 }
 
+enum ProjectStatus { planning, inProgress, completed, cancelled, archived }
+
 class User {
   const User({
     required this.id,
     required this.name,
     this.email,
+    this.avatar,
     this.mustChangePassword = false,
   });
 
   final int id;
   final String name;
+
+  /// The picture's key, or null for the initial.
+  final String? avatar;
 
   /// `users.email`. Only loaded for the viewer.
   final String? email;
@@ -233,10 +327,14 @@ class User {
 /// Someone who can be assigned a task in a tab: `project_members.role` or
 /// `division_members.role_type`.
 class Member {
-  const Member(this.user, this.role);
+  const Member(this.user, this.role, {this.joinedAt});
 
   final User user;
   final String role;
+
+  /// When they joined the tab; the first lead by join date is a division
+  /// task's default reviewer (0036). Null from a server that does not send it.
+  final DateTime? joinedAt;
 }
 
 /// A `comments` row on a team task.
@@ -287,18 +385,29 @@ class DiscussionList {
   final int unread;
 }
 
-/// A `proofs` row: a link sent with the tick to review (arcbyte decision
-/// 0007).
+enum ProofReview { waiting, approved, rejected }
+
+/// A `proofs` row: one submission, sent to review (0004). An image, a file or
+/// a link (0030); every submission is kept with its review result.
 class Proof {
   const Proof({
     required this.url,
     required this.author,
     required this.createdAt,
+    this.kind = ProofKind.link,
+    this.review = ProofReview.waiting,
+    this.note,
   });
 
+  /// The link, or a signed link to the uploaded file.
   final String url;
   final User author;
   final DateTime createdAt;
+  final ProofKind kind;
+  final ProofReview review;
+
+  /// The reviewer's reason when it was rejected.
+  final String? note;
 }
 
 /// What Task Detail shows beyond the row. The server decides the `can*`

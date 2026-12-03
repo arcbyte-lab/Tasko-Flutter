@@ -134,7 +134,7 @@ TaskStatus? statusAfterTick(Task t, {String? proofUrl}) {
   if (t.status == TaskStatus.done) {
     return t.personal ? TaskStatus.todo : TaskStatus.waiting;
   }
-  if (t.personal || t.requiredProofType == null) return TaskStatus.done;
+  if (t.personal || t.proofRule == null) return TaskStatus.done;
   if (proofUrl == null) throw const ProofRequired();
   return TaskStatus.review;
 }
@@ -223,15 +223,13 @@ DetailAction actionFor(
   if (t.status == TaskStatus.todo || t.status == TaskStatus.waiting) {
     return DetailAction.startWorking;
   }
-  return t.requiredProofType == null
-      ? DetailAction.markDone
-      : DetailAction.submitProof;
+  return t.proofRule == null ? DetailAction.markDone : DetailAction.submitProof;
 }
 
 /// A sub-task's checkbox in its parent's detail works only when the
 /// sub-task needs no proof and no review; otherwise it moves on in its own
 /// detail (decision 0028). Review only follows a proof here (0004).
-bool canTickSubtask(Task sub) => sub.requiredProofType == null;
+bool canTickSubtask(Task sub) => sub.proofRule == null;
 
 /// The parent cannot go to review or done while a sub-task is not done
 /// (decision 0028): Submit proof and Mark done stay disabled.
@@ -384,3 +382,67 @@ Workload countWorkload(
     overdue: overdue,
   );
 }
+
+/// The reviewer a new task starts with (arcbyte decision 0036): none without
+/// a proof rule; a recurring occurrence's is its schedule's creator; else the
+/// project's person-in-charge, else the division's first lead (admin or
+/// supervisor) by join date. The creator may pick anyone else.
+int? defaultReviewerId({
+  required ProofKind? proofRule,
+  List<Member> projectMembers = const [],
+  List<Member> divisionMembers = const [],
+  RecurringTask? schedule,
+}) {
+  if (proofRule == null) return null;
+  if (schedule != null) return schedule.creatorId;
+  final pic = _firstJoined(
+    projectMembers.where((m) => m.role == 'person-in-charge'),
+  );
+  final lead = _firstJoined(
+    divisionMembers.where((m) => m.role == 'admin' || m.role == 'supervisor'),
+  );
+  return (pic ?? lead)?.user.id;
+}
+
+/// The member who joined first; an unknown date counts as last, and a tie
+/// keeps the list's order, as the server's `order by created_at, id`.
+Member? _firstJoined(Iterable<Member> members) {
+  Member? first;
+  for (final m in members) {
+    final a = m.joinedAt, b = first?.joinedAt;
+    if (first == null || (a != null && (b == null || a.isBefore(b)))) {
+      first = m;
+    }
+  }
+  return first;
+}
+
+/// [viewerId] is the one who approves or rejects [t] (0036). The assignee
+/// may be the reviewer.
+bool isReviewer(Task t, int viewerId) =>
+    t.proofRule != null && t.reviewerId == viewerId;
+
+/// [viewerId] may approve or reject [t] now: it is in review, they are its
+/// reviewer, and its project is not cancelled (0029).
+bool canDecideReview(Task t, int viewerId, {bool readOnly = false}) =>
+    !readOnly && t.status == TaskStatus.review && isReviewer(t, viewerId);
+
+/// [viewerId] may edit [t]: a personal task's owner, or a team task's
+/// assignee, creator or reviewer (0007, 0036). Nothing in a cancelled
+/// project (0029).
+bool canEditTask(Task t, int viewerId, {bool readOnly = false}) =>
+    !readOnly &&
+    (t.personal
+        ? t.creatorId == viewerId
+        : t.assigneeId == viewerId ||
+              t.creatorId == viewerId ||
+              t.reviewerId == viewerId);
+
+/// Only a team task's creator and reviewer change its assignee (0007, 0036).
+bool canChangeAssignee(Task t, int viewerId, {bool readOnly = false}) =>
+    !readOnly &&
+    !t.personal &&
+    (t.creatorId == viewerId || t.reviewerId == viewerId);
+
+/// A cancelled project's tasks can be read, not changed (0029).
+bool isReadOnly(TaskTab tab) => tab.cancelled;

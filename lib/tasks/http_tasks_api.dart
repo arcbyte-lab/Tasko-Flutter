@@ -151,6 +151,10 @@ class HttpTasksApi implements TasksApi {
       url: p['url'] as String,
       author: _user(p['author']),
       createdAt: _time(p['createdAt'])!,
+      kind: ProofKind.fromName(p['kind']) ?? ProofKind.link,
+      review:
+          ProofReview.values.asNameMap()[p['review']] ?? ProofReview.waiting,
+      note: p['note'] as String?,
     );
     return TaskDetail(
       tab: _tab(json['tab']),
@@ -373,6 +377,7 @@ User _user(dynamic j) => User(
   id: j['id'] as int,
   name: j['name'] as String,
   email: j['email'] as String?,
+  avatar: j['avatar'] as String?,
   mustChangePassword: j['mustChangePassword'] as bool? ?? false,
 );
 
@@ -391,9 +396,22 @@ TaskTab _tab(dynamic j) => TaskTab(
   j['name'] as String,
   role: j['role'] as String?,
   divisionId: j['divisionId'] as int?,
+  status: _projectStatus(j['status']),
 );
 
-Member _member(dynamic j) => Member(_user(j['user']), j['role'] as String);
+/// `in_progress` → [ProjectStatus.inProgress]; null when absent or unknown.
+ProjectStatus? _projectStatus(Object? s) => s is String
+    ? ProjectStatus.values.asNameMap()[s.replaceAllMapped(
+        RegExp(r'_(\w)'),
+        (m) => m[1]!.toUpperCase(),
+      )]
+    : null;
+
+Member _member(dynamic j) => Member(
+  _user(j['user']),
+  j['role'] as String,
+  joinedAt: _time(j['joinedAt']),
+);
 
 Comment _comment(dynamic j) => Comment(
   author: _user(j['author']),
@@ -410,7 +428,9 @@ Task _task(dynamic j) => Task(
   description: j['description'] as String?,
   assigneeId: j['assigneeId'] as int?,
   creatorId: j['creatorId'] as int?,
-  requiredProofType: j['requiredProofType'] as String?,
+  proofRule: ProofKind.fromName(j['requiredProofType']),
+  reviewerId: j['reviewerId'] as int?,
+  recurringTaskId: j['recurringTaskId'] as int?,
   personal: j['personal'] as bool,
   code: j['code'] as String?,
   parentId: j['parentId'] as int?,

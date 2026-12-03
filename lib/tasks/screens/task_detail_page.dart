@@ -335,7 +335,7 @@ class _Body extends StatelessWidget {
     final due = task.dueDate;
     final note = dueNote(task, today);
     final late = isOverdue(task, today);
-    final proof = task.requiredProofType;
+    final proof = task.proofRule;
     return ListView(
       padding: const EdgeInsets.fromLTRB(15, 4, 15, 24),
       children: [
@@ -424,7 +424,7 @@ class _Body extends StatelessWidget {
                   size: 16,
                   color: c.iconDefault,
                 ),
-                label: 'Proof: ${proof[0].toUpperCase()}${proof.substring(1)}',
+                label: 'Proof: ${proof.label}',
               ),
           ],
         ),

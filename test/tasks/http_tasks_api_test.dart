@@ -185,6 +185,59 @@ void main() {
     expect((await api().me()).mustChangePassword, isTrue);
   });
 
+  test('reads v2 fields: proof rule, reviewer, avatar, project status '
+      '(v2-B1)', () async {
+    reply = (_) => http.Response(jsonEncode({..._row, 'reviewerId': 4}), 200);
+    final task = await api().setStatus(
+      const Task(id: 7, name: 'x', status: TaskStatus.waiting),
+      TaskStatus.inProgress,
+    );
+    expect(task.proofRule, ProofKind.image);
+    expect(task.reviewerId, 4);
+
+    reply = (_) => http.Response(
+      jsonEncode({'id': 1, 'name': 'Mira', 'avatar': 'avatars/mira.png'}),
+      200,
+    );
+    expect((await api().me()).avatar, 'avatars/mira.png');
+
+    reply = (_) => http.Response(
+      jsonEncode([
+        {
+          'kind': 'project',
+          'id': 4,
+          'name': 'legacy-cms',
+          'status': 'cancelled',
+        },
+        {
+          'kind': 'project',
+          'id': 1,
+          'name': 'tasko-web',
+          'status': 'in_progress',
+        },
+        {'kind': 'division', 'id': 1, 'name': 'tech'},
+      ]),
+      200,
+    );
+    final tabs = await api().myTabs();
+    expect(tabs.map((t) => t.status), [
+      ProjectStatus.cancelled,
+      ProjectStatus.inProgress,
+      null,
+    ]);
+    expect(tabs.map((t) => t.cancelled), [true, false, false]);
+  });
+
+  test('an unknown proof rule from the server reads as none', () async {
+    reply = (_) =>
+        http.Response(jsonEncode({..._row, 'requiredProofType': 'photo'}), 200);
+    final task = await api().setStatus(
+      const Task(id: 7, name: 'x', status: TaskStatus.waiting),
+      TaskStatus.inProgress,
+    );
+    expect(task.proofRule, isNull);
+  });
+
   test('tabs carry the viewer’s role', () async {
     reply = (_) => http.Response(
       jsonEncode([
