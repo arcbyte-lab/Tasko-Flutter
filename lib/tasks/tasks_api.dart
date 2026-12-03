@@ -7,6 +7,10 @@ import 'task_rules.dart';
 abstract interface class TasksApi {
   Future<User> me();
 
+  /// `POST /me/password` (v2-A4): clears must-change-password, keeps this
+  /// login and ends every other. A wrong [current] throws, without logging out.
+  Future<void> changePassword(String current, String newPassword);
+
   /// `private`, then the user's divisions, then their projects.
   Future<List<TaskTab>> myTabs();
 
@@ -174,6 +178,9 @@ class FakeTasksApi implements TasksApi {
 
   @override
   Future<User> me() async => _me;
+
+  @override
+  Future<void> changePassword(String current, String newPassword) async {}
 
   @override
   Future<List<TaskTab>> myTabs() async => [for (final t in _tabs) _mine(t)];

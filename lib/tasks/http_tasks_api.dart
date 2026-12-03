@@ -14,10 +14,14 @@ const apiUrl = String.fromEnvironment(
 
 /// A non-2xx answer. The server's message is plain text, meant for the user.
 class ApiException implements Exception {
-  const ApiException(this.status, this.message);
+  const ApiException(this.status, this.message, {this.code});
 
   final int status;
   final String message;
+
+  /// The server's machine-readable `error`, when it sends one
+  /// (`password_change_required`, v2-A4).
+  final String? code;
 
   @override
   String toString() => message;
@@ -50,14 +54,26 @@ class HttpTasksApi implements TasksApi {
     http.Client? client,
     this.baseUrl = apiUrl,
     this.onUnauthorized,
+    this.onPasswordChangeRequired,
   }) : _client = client ?? http.Client();
 
   final String token;
   final String baseUrl;
   final void Function()? onUnauthorized;
+
+  /// A 403 `password_change_required` (v2-A4): the user must change their
+  /// password before anything else answers.
+  final void Function()? onPasswordChangeRequired;
   final http.Client _client;
 
-  Future<dynamic> _send(String method, String path, [Object? body]) async {
+  /// [logOutOn401] is false where a 401 means a wrong password, not an
+  /// expired login.
+  Future<dynamic> _send(
+    String method,
+    String path, [
+    Object? body,
+    bool logOutOn401 = true,
+  ]) async {
     final req = http.Request(method, Uri.parse('$baseUrl$path'))
       ..headers['authorization'] = 'Bearer $token';
     if (body != null) {
@@ -65,8 +81,14 @@ class HttpTasksApi implements TasksApi {
       req.body = jsonEncode(body);
     }
     final res = await http.Response.fromStream(await _client.send(req));
-    if (res.statusCode == 401) onUnauthorized?.call();
-    if (res.statusCode >= 300) throw ApiException(res.statusCode, res.body);
+    if (res.statusCode == 401 && logOutOn401) onUnauthorized?.call();
+    final code = _errorCode(res.body);
+    if (res.statusCode == 403 && code == 'password_change_required') {
+      onPasswordChangeRequired?.call();
+    }
+    if (res.statusCode >= 300) {
+      throw ApiException(res.statusCode, res.body, code: code);
+    }
     return res.body.isEmpty ? null : jsonDecode(res.body);
   }
 
@@ -80,6 +102,14 @@ class HttpTasksApi implements TasksApi {
 
   /// `POST /auth/logout`: ends this token on the server.
   Future<void> logout() => _send('POST', '/auth/logout');
+
+  @override
+  Future<void> changePassword(String current, String newPassword) => _send(
+    'POST',
+    '/me/password',
+    {'current': current, 'new': newPassword},
+    false,
+  );
 
   @override
   Future<User> me() async => _user(await _get('/me'));
@@ -465,3 +495,13 @@ Map<String, Object?>? _repeatJson(Repeat? r) => r == null
         'until': r.until?.toIso8601String().substring(0, 10),
         'count': r.count,
       };
+
+/// `{"error": "..."}` from a JSON error body; null for a text body.
+String? _errorCode(String body) {
+  if (!body.startsWith('{')) return null;
+  try {
+    return (jsonDecode(body) as Map<String, dynamic>)['error'] as String?;
+  } on FormatException {
+    return null;
+  }
+}
