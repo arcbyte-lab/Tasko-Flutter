@@ -8,8 +8,8 @@ import 'tasks_api.dart';
 /// staging. Built for one viewer (Mira by default), answering as the server
 /// would for them. Changes live in memory.
 ///
-/// Media, discussions, notifications and recurring have no variant cases yet,
-/// so they answer empty until their features add some (plan rule 9).
+/// Media, discussions and recurring have no variant cases yet, so they
+/// answer empty until their features add some (plan rule 9).
 // ponytail: answers what the foundation reads; each feature fills in the
 // routes it needs as it moves its tests here, then the old FakeTasksApi goes.
 class FixtureTasksApi implements TasksApi {
@@ -30,6 +30,9 @@ class FixtureTasksApi implements TasksApi {
     }
     for (final t in _list('personalTasks')) {
       if (t['owner'] == _meId) _personal[t['id'] as int] = _personalTask(t);
+    }
+    for (final n in _list('notifications')) {
+      if (n['user'] == _meId) _notifications.add(_notification(n));
     }
     // A task in review was sent with its proof, as the seed script writes it.
     for (final t in _tasks.values) {
@@ -59,6 +62,7 @@ class FixtureTasksApi implements TasksApi {
   final _comments = <int, List<Comment>>{};
   final _proofs = <int, List<Proof>>{};
   final _extensions = <int, DateTime>{};
+  final _notifications = <AppNotification>[];
   var _nextId = 1000;
 
   List<Map<String, dynamic>> _list(String kind) =>
@@ -144,11 +148,12 @@ class FixtureTasksApi implements TasksApi {
     status: _projectStatus(p['status']),
   );
 
-  /// The tab a team task lives in, with the viewer's role there.
+  /// The tab a team task lives in, with the viewer's role there. A cancelled
+  /// project counts: its tasks still open, read-only (0029).
   TaskTab _tabOf(Task t) {
     if (t.personal) return TaskTab.private;
     final place = _place[t.parentId ?? t.id]!;
-    final tabs = _myTabs();
+    final tabs = _allTabs();
     return place.project != null
         ? tabs.firstWhere(
             (x) => x.kind == TabKind.project && x.id == place.project,
@@ -158,7 +163,8 @@ class FixtureTasksApi implements TasksApi {
           );
   }
 
-  List<TaskTab> _myTabs() => [
+  /// Every tab the viewer belongs to, cancelled projects included.
+  List<TaskTab> _allTabs() => [
     TaskTab.private,
     for (final m in _list('divisionMembers').where((m) => m['user'] == _meId))
       _divisionTab(
@@ -206,8 +212,11 @@ class FixtureTasksApi implements TasksApi {
 
   String? _password;
 
+  /// As `/tabs` (v2-A7): a cancelled project leaves Home, the calendar and
+  /// the counts (0029).
   @override
-  Future<List<TaskTab>> myTabs() async => _myTabs();
+  Future<List<TaskTab>> myTabs() async =>
+      _allTabs().where((t) => !t.cancelled).toList();
 
   @override
   Future<List<Task>> tasksFor(TaskTab tab) async {
@@ -399,14 +408,54 @@ class FixtureTasksApi implements TasksApi {
   @override
   Future<void> markDiscussionRead(Task task) async {}
 
-  @override
-  Future<List<AppNotification>> notifications() async => const [];
+  /// A notification as `GET /notifications` sends it (v2-A8): the server's
+  /// sentence for its type, and what it points at.
+  AppNotification _notification(Map<String, dynamic> n) {
+    final actor = _user(n['actor'] as int);
+    final taskId = n['task'] as int?;
+    final projectId = n['project'] as int?;
+    String name(String kind, int? id) =>
+        _list(kind).firstWhere((r) => r['id'] == id)['name'] as String;
+    final createdAt = DateTime.now().subtract(
+      Duration(hours: n['hoursAgo'] as int? ?? 0),
+    );
+    return AppNotification(
+      id: n['id'] as String,
+      text: switch (n['type']) {
+        'task_assigned' =>
+          '${actor.name} assigned you ${name('tasks', taskId)}',
+        'task_review_requested' =>
+          '${actor.name} sent ${name('tasks', taskId)} for review',
+        'task_reviewed' =>
+          '${actor.name} ${n['approved'] == true ? 'approved' : 'rejected'} '
+              '${name('tasks', taskId)}',
+        'project_member_added' =>
+          '${actor.name} added you to ${name('projects', projectId)}',
+        final type => type as String,
+      },
+      createdAt: createdAt,
+      actor: actor,
+      readAt: n['read'] == true ? createdAt : null,
+      taskId: taskId,
+      projectId: projectId,
+    );
+  }
 
   @override
-  Future<void> markRead(String notificationId) async {}
+  Future<List<AppNotification>> notifications() async =>
+      [..._notifications]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
   @override
-  Future<void> markAllRead() async {}
+  Future<void> markRead(String notificationId) async {
+    final i = _notifications.indexWhere((n) => n.id == notificationId);
+    if (i != -1) _notifications[i] = _notifications[i].markRead(DateTime.now());
+  }
+
+  @override
+  Future<void> markAllRead() async {
+    final now = DateTime.now();
+    _notifications.setAll(0, _notifications.map((n) => n.markRead(now)));
+  }
 
   @override
   Future<List<RepeatingSeries>> repeatingFor(TaskTab division) async =>

@@ -8,8 +8,8 @@ import '../fixture.dart';
 void main() {
   final today = DateTime(2026, 10, 7, 10);
 
-  test('Mira’s tabs are the variants’ tabs, with her roles and project '
-      'status', () async {
+  test('Mira’s tabs are the variants’ tabs, with her roles; a cancelled '
+      'project is left out, as /tabs does (v2-A7)', () async {
     final api = fixtureApi(today: today);
     final tabs = await api.myTabs();
     expect(tabs.map((t) => (t.name, t.role)), [
@@ -18,11 +18,11 @@ void main() {
       ('tasko-web', 'owner'),
       ('tasko-app', 'member'),
       ('old-site', 'member'),
-      ('legacy-cms', 'member'),
     ]);
-    final cms = tabs.firstWhere((t) => t.name == 'legacy-cms');
-    expect(cms.cancelled, isTrue);
-    expect(tabs.firstWhere((t) => t.name == 'tasko-web').cancelled, isFalse);
+    expect(tabs.any((t) => t.cancelled), isFalse);
+    // Its tasks still open, read-only, on their own route.
+    final cms = await api.detail(api.taskOf('cms-frozen'));
+    expect((cms.tab.name, cms.tab.cancelled), ('legacy-cms', true));
   });
 
   test('a task’s ids, code, reviewer and proof rule match the fixture', () {

@@ -7,26 +7,42 @@ import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/screens/home_panel.dart';
 import 'package:tasko/tasks/tasks_api.dart';
 
+import '../fixture.dart';
+
 void main() {
   final now = DateTime(2026, 10, 7, 10);
 
   group('cubit', () {
     late NotificationsCubit cubit;
+    final api = fixtureApi(today: now);
     setUp(() async {
-      cubit = NotificationsCubit(FakeTasksApi(today: now));
+      cubit = NotificationsCubit(fixtureApi(today: now));
       await cubit.load();
     });
 
-    test('newest first, three unread', () {
+    test('Mira’s four, newest first, two unread (v2-A6)', () {
       final list = cubit.state!;
-      expect(list, hasLength(7));
-      expect(list.first.text, 'Ana assigned you Deploy staging');
-      expect(list.where((n) => n.unread), hasLength(3));
+      expect(list.map((n) => n.text), [
+        'Ana assigned you Prepare the sprint demo',
+        'Budi sent Check the onboarding screenshots for review',
+        'Ana approved Set up analytics',
+        'Ana added you to tasko-app',
+      ]);
+      expect(list.where((n) => n.unread), hasLength(2));
+    });
+
+    test('each row carries what it points at (v2-A8)', () {
+      expect(cubit.state!.map((n) => (n.taskId, n.projectId)), [
+        (api.idOf('tasks', 'web-tomorrow'), null),
+        (api.idOf('tasks', 'web-to-review'), null),
+        (api.idOf('tasks', 'web-done'), null),
+        (null, api.idOf('projects', 'tasko-app')),
+      ]);
     });
 
     test('mark one, then all, read', () async {
       await cubit.markRead(cubit.state!.first);
-      expect(cubit.state!.where((n) => n.unread), hasLength(2));
+      expect(cubit.state!.where((n) => n.unread), hasLength(1));
       await cubit.markAllRead();
       expect(cubit.state!.where((n) => n.unread), isEmpty);
     });
@@ -38,7 +54,7 @@ void main() {
     tester.view.physicalSize = const Size(393 * 3, 852 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    final api = FakeTasksApi(today: now);
+    final api = fixtureApi(today: now);
     await tester.pumpWidget(
       MaterialApp(
         theme: darkTheme,
@@ -57,7 +73,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('NEW'), findsOneWidget);
     expect(find.text('EARLIER'), findsOneWidget);
-    expect(find.text('Budi commented on Review PR #42'), findsOneWidget);
+    expect(find.text('Ana added you to tasko-app'), findsOneWidget);
 
     await tester.tap(find.text('mark all read'));
     await tester.pumpAndSettle();

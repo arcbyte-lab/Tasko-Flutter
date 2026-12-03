@@ -43,6 +43,35 @@ void main() {
     unauthorized = 0;
   });
 
+  test('reads what a notification points at (v2-A8)', () async {
+    reply = (_) => http.Response(
+      jsonEncode([
+        {
+          'id': 'n1',
+          'text': 'Ana assigned you Fix login redirect',
+          'createdAt': '2026-10-07T03:00:00Z',
+          'actor': {'id': 2, 'name': 'Ana'},
+          'readAt': null,
+          'taskId': 5,
+          'projectId': null,
+        },
+        {
+          'id': 'n2',
+          'text': 'Ana added you to tasko-app',
+          'createdAt': '2026-10-06T03:00:00Z',
+          'actor': {'id': 2, 'name': 'Ana'},
+          'readAt': '2026-10-06T04:00:00Z',
+          'taskId': null,
+          'projectId': 2,
+        },
+      ]),
+      200,
+    );
+    final list = await api().notifications();
+    expect(list.map((n) => (n.taskId, n.projectId)), [(5, null), (null, 2)]);
+    expect(list.first.markRead(DateTime(2026, 10, 7)).taskId, 5);
+  });
+
   test(
     'reads the discussion list with its unread count and marks one read',
     () async {

@@ -479,6 +479,8 @@ class AppNotification {
     required this.createdAt,
     this.actor,
     this.readAt,
+    this.taskId,
+    this.projectId,
   });
 
   /// `notifications.id` is a uuid.
@@ -490,6 +492,11 @@ class AppNotification {
   final User? actor;
   final DateTime? readAt;
 
+  /// What the row opens (v2-A8, 0038): a task, or a project for "added you
+  /// to a project". Both null for a type the server doesn't know.
+  final int? taskId;
+  final int? projectId;
+
   bool get unread => readAt == null;
 
   AppNotification markRead(DateTime at) => AppNotification(
@@ -498,6 +505,8 @@ class AppNotification {
     createdAt: createdAt,
     actor: actor,
     readAt: readAt ?? at,
+    taskId: taskId,
+    projectId: projectId,
   );
 }
 
