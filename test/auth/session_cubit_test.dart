@@ -141,7 +141,12 @@ void main() {
       find.byKey(const Key('new-password')),
       'new-password',
     );
-    await tester.tap(find.text('Save new password'));
+    await tester.enterText(
+      find.byKey(const Key('confirm-password')),
+      'new-password',
+    );
+    await tester.pump(); // Update turns on once the fields are valid
+    await tester.tap(find.text('Update password'));
     await tester.pumpAndSettle();
     expect(find.byType(AppShell), findsOneWidget);
     expect(find.byType(ChangePasswordPage), findsNothing);

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_theme.dart' show fontFamily;
 import '../tasks/http_tasks_api.dart';
+import '../widgets/labeled_field.dart';
 import '../tasks/models.dart';
 
 /// Login v2 (B33), frame `auth ! login`. [onLogin] gets the token and the
@@ -89,7 +90,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: TextStyle(fontSize: 15, color: c.textMuted),
                     ),
                     const SizedBox(height: 32),
-                    _Field(
+                    LabeledField(
                       label: 'EMAIL',
                       controller: _email,
                       keyboardType: TextInputType.emailAddress,
@@ -97,7 +98,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       textInputAction: TextInputAction.next,
                     ),
                     const SizedBox(height: 20),
-                    _Field(
+                    LabeledField(
                       label: 'PASSWORD',
                       controller: _password,
                       obscureText: true,
@@ -142,71 +143,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// A label over a rounded field, as `field-group` in the frame.
-class _Field extends StatelessWidget {
-  const _Field({
-    required this.label,
-    required this.controller,
-    this.keyboardType,
-    this.autofillHints,
-    this.textInputAction,
-    this.obscureText = false,
-    this.onSubmitted,
-  });
-
-  final String label;
-  final TextEditingController controller;
-  final TextInputType? keyboardType;
-  final Iterable<String>? autofillHints;
-  final TextInputAction? textInputAction;
-  final bool obscureText;
-  final ValueChanged<String>? onSubmitted;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    OutlineInputBorder border(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: color),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: c.textMuted,
-          ),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: controller,
-          keyboardType: keyboardType,
-          autofillHints: autofillHints,
-          textInputAction: textInputAction,
-          obscureText: obscureText,
-          onSubmitted: onSubmitted,
-          cursorColor: c.actionPrimary,
-          style: TextStyle(fontSize: 15, color: c.textStrong),
-          decoration: InputDecoration(
-            isDense: true,
-            filled: true,
-            fillColor: c.surfaceRaised,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 13,
-              vertical: 11.5,
-            ),
-            enabledBorder: border(c.borderDefault),
-            focusedBorder: border(c.actionPrimary),
-          ),
-        ),
-      ],
     );
   }
 }
