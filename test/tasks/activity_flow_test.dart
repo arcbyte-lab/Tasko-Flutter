@@ -10,7 +10,7 @@ import 'package:tasko/tasks/http_tasks_api.dart' show ApiException;
 import 'package:tasko/tasks/screens/home_panel.dart';
 import 'package:tasko/tasks/screens/home_view.dart';
 import 'package:tasko/tasks/task_rules.dart';
-import 'package:tasko/tasks/screens/task_detail_sheet.dart';
+import 'package:tasko/tasks/screens/task_detail_page.dart';
 import 'package:tasko/tasks/tasks_api.dart';
 
 /// The activity logs (arcbyte decision 0014). In the fake, Mira is tech's
@@ -124,13 +124,13 @@ void main() {
   testWidgets('a task row opens Task Detail', (tester) async {
     await log(tester, (tabs) => tabLog(tabs, 'tasko-web'));
     await tap(tester, find.text('Ana approved Fix footer links'));
-    expect(find.byType(TaskDetailView), findsOneWidget);
+    expect(find.byType(TaskDetailPage), findsOneWidget);
   });
 
   testWidgets('a series row opens nothing', (tester) async {
     await log(tester, (tabs) => tabLog(tabs, 'tech'));
     await tap(tester, find.text('Mira deleted the repeat Rotate backups'));
-    expect(find.byType(TaskDetailView), findsNothing);
+    expect(find.byType(TaskDetailPage), findsNothing);
   });
 
   test('the fake finds one team task: 404 when missing', () async {
@@ -161,6 +161,8 @@ void main() {
     await home(tester);
     await tap(tester, chip('tasko-web'));
     await tap(tester, find.text('Deploy staging'));
+    // History lives in the v1 sheet, behind More, until B48.
+    await tap(tester, find.byTooltip('More'));
     await tap(tester, find.byTooltip('History'));
     expect(find.text('Deploy staging activity'), findsOneWidget);
     expect(
@@ -176,9 +178,12 @@ void main() {
     await tester.pumpAndSettle();
     Navigator.of(tester.element(find.text('Deploy staging').last)).pop();
     await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute(); // the v2 page
+    await tester.pumpAndSettle();
     await tap(tester, chip('tasko-app'));
     await tap(tester, find.text('Set up CI'));
-    expect(find.byTooltip('Request extension'), findsOneWidget);
+    await tap(tester, find.byTooltip('More'));
+    expect(find.byTooltip('Request extension'), findsWidgets);
     expect(find.byTooltip('History'), findsNothing);
   });
 

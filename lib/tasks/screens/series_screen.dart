@@ -10,7 +10,8 @@ import '../task_rules.dart';
 import '../tasks_api.dart';
 import 'repeat_screen.dart';
 import 'repeating_screen.dart' show Avatar, dayLabel;
-import 'task_detail_sheet.dart';
+import 'task_detail_page.dart';
+import 'task_detail_sheet.dart' show StatusPill;
 
 /// Pushes the history of [series] (arcbyte decisions 0012, 0013, hifi H8).
 /// Completes when the user goes back, or after the repeat is stopped or
@@ -66,7 +67,13 @@ class _SeriesPanel extends StatelessWidget {
         members: members,
         today: today,
         onOpen: (t) async {
-          await showTaskDetailSheet(context, api: api, task: t, today: today);
+          await openTaskDetail(
+            context,
+            api: api,
+            task: t,
+            today: today,
+            from: 'REPEATING',
+          );
           await cubit.load();
         },
         onAction: (action) async {

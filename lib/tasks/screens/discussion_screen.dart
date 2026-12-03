@@ -9,7 +9,7 @@ import '../models.dart';
 import '../task_rules.dart';
 import '../tasks_api.dart';
 import '../widgets/comment_row.dart';
-import 'task_detail_sheet.dart';
+import 'task_detail_page.dart';
 
 /// The Discussion tab of the app shell (B32). It loads the list each time
 /// the tab opens.
@@ -294,11 +294,12 @@ Future<void> openConversation(
             state: state,
             now: DateTime.now(),
             onSend: cubit.send,
-            onOpenTask: () => showTaskDetailSheet(
+            onOpenTask: () => openTaskDetail(
               context,
               api: api,
               task: task,
               today: today,
+              from: 'DISCUSSION',
             ),
           ),
         ),

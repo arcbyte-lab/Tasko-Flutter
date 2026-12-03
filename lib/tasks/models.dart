@@ -318,7 +318,12 @@ class TaskDetail {
     this.canRequestExtension = false,
     this.canRepeat = false,
     this.canViewLog = false,
+    this.readOnly = false,
   });
+
+  /// The task's project is cancelled (0029): nobody may change it, so task
+  /// detail shows no actions. Sent by the server once A23 lands.
+  final bool readOnly;
 
   /// The tab the task lives in.
   final TaskTab tab;

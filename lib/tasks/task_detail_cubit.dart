@@ -11,6 +11,8 @@ class TaskDetailState {
     this.me,
     this.draft,
     this.draftAssignee,
+    this.members = const [],
+    this.failed = false,
   });
 
   final Task task;
@@ -27,9 +29,24 @@ class TaskDetailState {
   final TaskDetail? detail;
   final User? me;
 
-  bool get loading => detail == null;
+  /// The tab's members, to name each sub-task's assignee.
+  final List<Member> members;
 
-  DetailAction get action => me == null || detail == null
+  /// The last load failed: the page shows Retry.
+  final bool failed;
+
+  bool get loading => detail == null && !failed;
+
+  /// Sub-task detail has no sub-tasks section (decision 0028).
+  bool get isSubtask => task.parentId != null;
+
+  /// Submit proof and Mark done wait for every sub-task (0028).
+  bool get gated => isGated(detail?.subtasks ?? const []);
+
+  User? userOf(int? id) =>
+      members.map((m) => m.user).where((u) => u.id == id).firstOrNull;
+
+  DetailAction get action => me == null || detail == null || detail!.readOnly
       ? DetailAction.none
       : actionFor(task, viewerId: me!.id, canReview: detail!.canReview);
 
@@ -39,12 +56,16 @@ class TaskDetailState {
     User? me,
     Task? Function()? draft,
     User? Function()? draftAssignee,
+    List<Member>? members,
+    bool? failed,
   }) => TaskDetailState(
     task: task ?? this.task,
     detail: detail ?? this.detail,
     me: me ?? this.me,
     draft: draft != null ? draft() : this.draft,
     draftAssignee: draftAssignee != null ? draftAssignee() : this.draftAssignee,
+    members: members ?? this.members,
+    failed: failed ?? this.failed,
   );
 }
 
@@ -61,9 +82,26 @@ class TaskDetailCubit extends Cubit<TaskDetailState> {
     if (!isClosed) super.emit(state);
   }
 
+  /// Also the Retry after a failed load.
   Future<void> load() async {
-    final me = await _api.me();
-    emit(state.copyWith(me: me, detail: await _api.detail(state.task)));
+    try {
+      final me = await _api.me();
+      final detail = await _api.detail(state.task);
+      final members = detail.tab.kind == TabKind.private
+          ? const <Member>[]
+          : await _api.membersOf(detail.tab);
+      emit(
+        state.copyWith(me: me, detail: detail, members: members, failed: false),
+      );
+    } catch (_) {
+      // A reload that fails keeps what is on screen.
+      if (state.detail == null) emit(state.copyWith(failed: true));
+    }
+  }
+
+  Future<void> retry() {
+    emit(state.copyWith(failed: false));
+    return load();
   }
 
   Future<void> _save(Task t) async {
