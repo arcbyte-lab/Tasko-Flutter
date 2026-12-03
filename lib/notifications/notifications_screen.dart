@@ -2,26 +2,59 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/theme/app_theme.dart';
+import '../core/toast.dart';
+import '../tasks/http_tasks_api.dart' show ApiException;
+import '../tasks/screens/task_detail_page.dart';
 import '../tasks/models.dart';
 import '../tasks/task_rules.dart';
 import '../tasks/tasks_api.dart';
 import 'notifications_cubit.dart';
 
-/// Pushes the notifications screen. Completes when the user goes back.
-Future<void> openNotifications(BuildContext context) {
+/// Pushes the notifications screen. Completes when the user goes back, with
+/// the id of a project whose row was tapped, for Home to show (0038).
+Future<int?> openNotifications(BuildContext context) {
   final api = context.read<TasksApi>();
   return Navigator.of(context).push(
-    MaterialPageRoute<void>(
+    MaterialPageRoute<int>(
       builder: (_) => BlocProvider(
         create: (_) => NotificationsCubit(api)..load(),
-        child: const V1Screen(_NotificationsPanel()),
+        child: V1Screen(_NotificationsPanel(api)),
       ),
     ),
   );
 }
 
 class _NotificationsPanel extends StatelessWidget {
-  const _NotificationsPanel();
+  const _NotificationsPanel(this.api);
+
+  /// Passed in: this route sits beside Home, outside its providers.
+  final TasksApi api;
+
+  /// A row opens what it is about (0038): the task's detail, or back to Home
+  /// on the project's chip. A task the viewer lost says so and stays here.
+  Future<void> _open(BuildContext context, AppNotification n) async {
+    final ({Task? task, int? projectId}) target;
+    try {
+      target = await context.read<NotificationsCubit>().open(n);
+    } on ApiException {
+      if (context.mounted) {
+        showToast(context, 'You can no longer open this task');
+      }
+      return;
+    }
+    if (!context.mounted) return;
+    if (target.task case final task?) {
+      await openTaskDetail(
+        context,
+        api: api,
+        task: task,
+        today: DateTime.now(),
+        from: 'NOTIFICATIONS',
+      );
+    } else if (target.projectId case final id?) {
+      Navigator.of(context).pop(id);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +63,7 @@ class _NotificationsPanel extends StatelessWidget {
       builder: (context, items) => NotificationsView(
         items: items,
         now: DateTime.now(),
-        onTap: cubit.markRead,
+        onTap: (n) => _open(context, n),
         onMarkAllRead: cubit.markAllRead,
       ),
     );
@@ -38,8 +71,6 @@ class _NotificationsPanel extends StatelessWidget {
 }
 
 /// Unread under NEW, the rest under EARLIER (arcbyte lofi T4, hifi H3).
-// ponytail: tapping a row only marks it read. Opening the task it names
-// needs a task id in the notification data; add it with the real API.
 class NotificationsView extends StatelessWidget {
   const NotificationsView({
     super.key,

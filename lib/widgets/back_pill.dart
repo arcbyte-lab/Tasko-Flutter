@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
 
-/// The `button ! previous` pill: "‹ MY ACCOUNT".
+/// The `button ! previous` pill: "‹ MY ACCOUNT". A long label ends in "…"
+/// when its row has no room (task detail from NOTIFICATIONS, v2-B9).
 class BackPill extends StatelessWidget {
   const BackPill(this.onTap, {super.key, this.label = 'MY ACCOUNT'});
 
@@ -26,9 +27,13 @@ class BackPill extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Icons.chevron_left, size: 24, color: c.iconDefault),
-                Text(
-                  label,
-                  style: TextStyle(fontSize: 12, color: c.textStrong),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: c.textStrong),
+                  ),
                 ),
               ],
             ),

@@ -11,7 +11,8 @@ import 'package:tasko/tasks/tasks_api.dart';
 import 'package:tasko/tasks/widgets/home_calendar.dart';
 
 /// Home v2 (B38, B41): frames `home ! empty`, `home ! default` and
-/// `home ! scrolled-down`.
+/// `home ! scrolled-down`. Its listeners are in `home_listeners_test`
+/// (v2-B9); these drawing cases move to the fixture in v2-B10.
 void main() {
   final now = DateTime(2026, 10, 7, 10);
   late HomeCubit cubit;
@@ -46,11 +47,6 @@ void main() {
       await tester.pumpAndSettle();
     }
   }
-
-  Finder list() => find.descendant(
-    of: find.byType(TaskList),
-    matching: find.byType(Scrollable),
-  );
 
   Finder day(int d) => find.bySemanticsLabel(RegExp('^Day $d(,|\$)'));
 
@@ -87,64 +83,6 @@ void main() {
     expect(find.text('Overdue'), findsOneWidget);
   });
 
-  testWidgets('All Tasks lists every project', (tester) async {
-    await pump(tester, chip: null);
-    await tester.scrollUntilVisible(
-      find.text('Set up CI'),
-      100,
-      scrollable: list(),
-    );
-    expect(find.text('Set up CI'), findsOneWidget, reason: 'tasko-app');
-  });
-
-  testWidgets('a project chip narrows the list to it', (tester) async {
-    await pump(tester);
-    expect(cubit.state.activeTab, FakeTasksApi.taskoWeb);
-    expect(find.text('Fix login redirect'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Completed (3)'),
-      100,
-      scrollable: list(),
-    );
-    expect(find.text('Set up CI'), findsNothing, reason: 'tasko-app');
-  });
-
-  testWidgets('Completed (n) is folded until tapped', (tester) async {
-    await pump(tester);
-    await tester.scrollUntilVisible(
-      find.text('Completed (3)'),
-      100,
-      scrollable: list(),
-    );
-    expect(find.text('Set up analytics'), findsNothing);
-    // Clear of the floating workbench card.
-    await tester.drag(list(), const Offset(0, -200));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Completed (3)'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Set up analytics'),
-      100,
-      scrollable: list(),
-    );
-    expect(find.text('Set up analytics'), findsOneWidget);
-  });
-
-  testWidgets('tapping a day filters the list and shows its chip', (
-    tester,
-  ) async {
-    await pump(tester);
-    await tester.tap(day(14));
-    await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.close), findsOneWidget);
-    expect(find.text('TODAY'), findsOneWidget, reason: 'the button, no group');
-    expect(find.text('Fix login redirect'), findsNothing);
-
-    await tester.tap(find.byIcon(Icons.close));
-    await tester.pumpAndSettle();
-    expect(find.text('Fix login redirect'), findsOneWidget);
-  });
-
   testWidgets('days show rings: one arc per kind of task due (H12)', (
     tester,
   ) async {
@@ -153,33 +91,6 @@ void main() {
     expect(ringOf(tester, 14), isNot(contains(DayMark.overdue)));
     expect(ringOf(tester, 3), {DayMark.overdue}); // Fix login redirect
     expect(ringOf(tester, 10), isEmpty);
-  });
-
-  testWidgets('scrolling the list folds the month to a week; pulling down '
-      'at the top opens it again (home ! scrolled-down)', (tester) async {
-    await pump(tester);
-    expect(day(20), findsOneWidget);
-    await tester.drag(list(), const Offset(0, -200));
-    await tester.pumpAndSettle();
-    expect(cubit.state.showsWeek, isTrue);
-    expect(day(20), findsNothing);
-    expect(day(7), findsOneWidget);
-
-    await tester.drag(list(), const Offset(0, 600));
-    await tester.pumpAndSettle();
-    expect(cubit.state.showsWeek, isFalse);
-    expect(day(20), findsOneWidget);
-  });
-
-  testWidgets('a swipe moves the month; TODAY comes back', (tester) async {
-    await pump(tester);
-    await tester.fling(day(15), const Offset(-300, 0), 1000);
-    await tester.pumpAndSettle();
-    expect(find.text('November 2026'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'TODAY'));
-    await tester.pumpAndSettle();
-    expect(find.text('October 2026'), findsOneWidget);
-    expect(cubit.state.selectedDay, DateTime(2026, 10, 7));
   });
 
   testWidgets('an empty home says so (home ! empty)', (tester) async {
