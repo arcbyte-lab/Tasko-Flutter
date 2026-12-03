@@ -119,4 +119,22 @@ void main() {
       TaskStatus.inProgress,
     );
   });
+
+  test('a project tab lists top-level live tasks; sub-tasks sit under their '
+      'parent; archived ones are gone (v2-A11)', () async {
+    final api = fixtureApi(today: DateTime(2026, 10, 7), viewer: 'budi');
+    final tab = (await api.myTabs()).firstWhere(
+      (t) => t.name == 'brand-refresh',
+    );
+    final tasks = await api.tasksFor(tab);
+    expect(tasks, hasLength(6));
+    expect(tasks.map((t) => t.name), isNot(contains('Old mascot sketches')));
+    expect(tasks.map((t) => t.name), isNot(contains('Write the hero copy')));
+    final parent = tasks.firstWhere((t) => t.name == 'Build the landing page');
+    final detail = await api.detail(parent);
+    expect(detail.subtasks.map((t) => t.name), [
+      'Write the hero copy',
+      'Set up the page template',
+    ]);
+  });
 }
