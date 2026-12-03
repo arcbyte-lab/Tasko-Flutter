@@ -69,7 +69,6 @@ void main() {
               UserAvatar(ana, key: const Key('ana')),
               const UserAvatar(null, key: Key('nobody')),
               UserAvatar(rangga, key: const Key('rangga')),
-              UserAvatar(ana, tone: AvatarTone.blue, key: const Key('blue')),
             ],
           ),
         );
@@ -83,9 +82,8 @@ void main() {
                     as BoxDecoration)
                 .color!;
         expect(fill('me'), colors.actionPrimary);
-        expect(fill('ana'), colors.tintSlateBg);
+        expect(fill('ana'), colors.iconDefault);
         expect(fill('nobody'), colors.surfaceRaised);
-        expect(fill('blue'), colors.tintBlueBg);
         expect(find.text('M'), findsOneWidget);
         expect(find.text('R'), findsOneWidget);
         expect(find.byIcon(Icons.person_outline), findsOneWidget);

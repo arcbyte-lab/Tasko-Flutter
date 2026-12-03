@@ -46,7 +46,11 @@ class HomeCalendar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final shown = showsWeek ? week : month;
+    // A folded week is named by its Thursday's month, the one holding most
+    // of its days (ISO 8601): Nov 30 – Dec 6 is December.
+    final shown = showsWeek
+        ? DateTime(week.year, week.month, week.day + 3)
+        : month;
     final first = mondayOf(DateTime(month.year, month.month));
     final rows = showsWeek
         ? 1

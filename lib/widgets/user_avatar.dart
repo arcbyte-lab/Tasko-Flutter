@@ -5,11 +5,9 @@ import '../tasks/models.dart';
 
 /// How someone else's avatar is filled. The viewer's is always solid blue.
 enum AvatarTone {
-  /// Task rows and detail chips: a slate tint.
-  slate,
-
-  /// Member pickers: a blue tint.
-  blue,
+  /// Everywhere but discussion: the nav bar's avatar, a white circle with a
+  /// black initial in dark (inverted in light) (owner, 2026-12-03).
+  plain,
 
   /// Discussion: one of the frame's fills, picked by user id, white text.
   colorful,
@@ -24,7 +22,7 @@ class UserAvatar extends StatelessWidget {
     super.key,
     this.mine = false,
     this.size = 24,
-    this.tone = AvatarTone.slate,
+    this.tone = AvatarTone.plain,
     this.label,
   });
 
@@ -52,8 +50,7 @@ class UserAvatar extends StatelessWidget {
     final (Color fill, Color text) = mine
         ? (c.actionPrimary, c.textOnColor)
         : switch (tone) {
-            AvatarTone.slate => (c.tintSlateBg, c.tintSlateText),
-            AvatarTone.blue => (c.tintBlueBg, c.tintBlueText),
+            AvatarTone.plain => (c.iconDefault, c.surfacePure),
             AvatarTone.colorful when u != null => (
               _fills[u.id % _fills.length],
               Colors.white,
