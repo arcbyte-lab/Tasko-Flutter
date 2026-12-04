@@ -11,7 +11,6 @@ import '../tasks_api.dart';
 import 'repeat_screen.dart';
 import 'repeating_screen.dart' show Avatar, dayLabel;
 import 'task_detail_page.dart';
-import 'task_detail_sheet.dart' show StatusPill;
 
 /// Pushes the history of [series] (arcbyte decisions 0012, 0013, hifi H8).
 /// Completes when the user goes back, or after the repeat is stopped or
@@ -406,6 +405,32 @@ class _OccurrenceRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A task's status as a pill, in the H4 colours.
+class StatusPill extends StatelessWidget {
+  const StatusPill(this.status, {super.key});
+
+  final TaskStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = switch (status) {
+      TaskStatus.inProgress => (V1Colors.accent, V1Colors.accentForeground),
+      TaskStatus.review => (const Color(0xFFFEF3C7), const Color(0xFF92400E)),
+      TaskStatus.done => (const Color(0xFFDCFCE7), const Color(0xFF166534)),
+      TaskStatus.todo ||
+      TaskStatus.waiting => (V1Colors.secondary, V1Colors.secondaryForeground),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(100),
+      ),
+      child: Text(status.label, style: TextStyle(fontSize: 13, color: fg)),
     );
   }
 }
