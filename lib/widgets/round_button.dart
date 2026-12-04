@@ -13,7 +13,11 @@ class RoundButton extends StatelessWidget {
     this.icon,
     this.child,
     this.size = const Size(36, 36),
+    this.active = false,
   }) : assert(icon != null || child != null);
+
+  /// The mode it opened is on (`quick ! edit` while editing): filled blue.
+  final bool active;
 
   final String tooltip;
   final VoidCallback? onTap;
@@ -29,7 +33,7 @@ class RoundButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: c.surfaceRaised,
+        color: active ? c.actionPrimary : c.surfaceRaised,
         shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -42,7 +46,11 @@ class RoundButton extends StatelessWidget {
                   Icon(
                     icon,
                     size: 18,
-                    color: onTap == null ? c.textDisabled : c.iconDefault,
+                    color: active
+                        ? c.textOnColor
+                        : onTap == null
+                        ? c.textDisabled
+                        : c.iconDefault,
                   ),
             ),
           ),

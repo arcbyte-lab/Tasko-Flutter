@@ -18,6 +18,8 @@ import '../../widgets/task_checkbox.dart';
 import '../../widgets/user_avatar.dart';
 import 'task_detail_parts.dart';
 import 'task_detail_sheet.dart';
+import 'task_edit_parts.dart';
+import '../http_tasks_api.dart' show ApiException;
 
 /// Pushes Task Detail v2 (B44), frame `home ! task-detail`, over the nav
 /// bar. [from] names the screen it came from, for the back pill. Completes
@@ -59,8 +61,8 @@ class _TaskDetailRoute extends StatelessWidget {
     return BlocBuilder<TaskDetailCubit, TaskDetailState>(
       builder: (context, state) {
         final task = state.task;
-        // ponytail: edit, archive and the more menu still live in the v1
-        // sheet; B48 brings the v2 menu and edit sheets and drops this.
+        // ponytail: archive and the more menu still live in the v1 sheet;
+        // B27 brings the v2 menu and drops this.
         Future<void> v1Sheet() async {
           final archived = await showTaskDetailSheet(
             context,
@@ -92,8 +94,26 @@ class _TaskDetailRoute extends StatelessWidget {
             if (context.mounted) showToast(context, 'extension requested');
           },
           onDiscussion: () => showTaskDiscussion(context, cubit, today),
-          onEdit: v1Sheet,
+          onEdit: cubit.startEdit,
           onMore: v1Sheet,
+          edit: EditCallbacks(
+            onName: cubit.editName,
+            onNote: cubit.editNote,
+            onPriority: cubit.setPriority,
+            onDueDate: cubit.setDueDate,
+            onAssignee: cubit.setAssignee,
+            onProofRule: cubit.setProofRule,
+            onCancel: cubit.cancelEdit,
+            onSave: () async {
+              try {
+                await cubit.save();
+                if (context.mounted) showToast(context, 'changes saved');
+              } on ApiException catch (e) {
+                await cubit.load(); // back to what the server has
+                if (context.mounted) showToast(context, e.message);
+              }
+            },
+          ),
           onTickSubtask: (sub) => cubit.tickSubtask(sub),
           onAddSubtask: (name, who) => cubit.addSubtask(name, assignee: who),
           onEditSubtask: (sub, name, who) =>
@@ -153,6 +173,7 @@ class TaskDetailPage extends StatelessWidget {
     required this.onSubmitProof,
     required this.onApprove,
     required this.onReject,
+    required this.edit,
     this.from = 'HOME',
   });
 
@@ -176,11 +197,13 @@ class TaskDetailPage extends StatelessWidget {
   final VoidCallback onSubmitProof;
   final VoidCallback onApprove;
   final VoidCallback onReject;
+  final EditCallbacks edit;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final detail = state.detail;
+    final editing = state.editing && detail != null;
     final body = state.failed
         ? Align(
             alignment: Alignment.topCenter,
@@ -191,6 +214,8 @@ class TaskDetailPage extends StatelessWidget {
           )
         : detail == null
         ? const _Skeleton()
+        : editing
+        ? TaskEditBody(state: state, today: today, edit: edit)
         : _Body(
             state: state,
             today: today,
@@ -210,15 +235,18 @@ class TaskDetailPage extends StatelessWidget {
               detail: detail,
               team: !state.task.personal,
               canEdit: state.canEdit,
+              editing: editing,
               onBack: onBack,
               onProofs: onProofs,
               onExtension: onExtension,
               onDiscussion: onDiscussion,
-              onEdit: onEdit,
+              onEdit: editing ? edit.onCancel : onEdit,
               onMore: onMore,
             ),
             Expanded(child: body),
-            if (detail != null)
+            if (editing)
+              TaskEditBar(onCancel: edit.onCancel, onSave: edit.onSave)
+            else if (detail != null)
               _StatusCard(
                 task: state.task,
                 action: state.action,
@@ -246,6 +274,7 @@ class _TopBar extends StatelessWidget {
     required this.detail,
     required this.team,
     required this.canEdit,
+    required this.editing,
     required this.onBack,
     required this.onProofs,
     required this.onExtension,
@@ -258,6 +287,7 @@ class _TopBar extends StatelessWidget {
   final TaskDetail? detail;
   final bool team;
   final bool canEdit;
+  final bool editing;
   final VoidCallback onBack;
   final VoidCallback onProofs;
   final VoidCallback onExtension;
@@ -303,7 +333,8 @@ class _TopBar extends StatelessWidget {
           if (canEdit)
             RoundButton(
               icon: Icons.edit_outlined,
-              tooltip: 'Edit',
+              tooltip: editing ? 'Stop editing' : 'Edit',
+              active: editing,
               onTap: onEdit,
             ),
           if (write)
