@@ -214,15 +214,14 @@ void main() {
     expect((await api().me()).mustChangePassword, isTrue);
   });
 
-  test('reads v2 fields: proof rule, reviewer, avatar, project status '
+  test('reads v2 fields: proof rule, avatar, project status '
       '(v2-B1)', () async {
-    reply = (_) => http.Response(jsonEncode({..._row, 'reviewerId': 4}), 200);
+    reply = (_) => http.Response(jsonEncode(_row), 200);
     final task = await api().setStatus(
       const Task(id: 7, name: 'x', status: TaskStatus.waiting),
       TaskStatus.inProgress,
     );
     expect(task.proofRule, ProofKind.image);
-    expect(task.reviewerId, 4);
 
     reply = (_) => http.Response(
       jsonEncode({'id': 1, 'name': 'Mira', 'avatar': 'avatars/mira.png'}),

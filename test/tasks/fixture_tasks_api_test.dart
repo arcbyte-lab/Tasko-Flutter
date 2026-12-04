@@ -25,15 +25,15 @@ void main() {
     expect((cms.tab.name, cms.tab.cancelled), ('legacy-cms', true));
   });
 
-  test('a task’s ids, code, reviewer and proof rule match the fixture', () {
+  test('a task’s ids, code, creator and proof rule match the fixture', () {
     final api = fixtureApi(today: today);
     final t = api.taskOf('web-review');
     expect(t.id, api.idOf('tasks', 'web-review'));
     expect(t.code, matches(RegExp(r'^TECH-\d{4}$')));
     expect(t.assigneeId, api.idOf('users', 'budi'));
-    expect(t.reviewerId, api.idOf('users', 'ana'));
+    expect(t.creatorId, api.idOf('users', 'ana'));
     expect(t.proofRule, ProofKind.link);
-    expect(api.taskOf('web-waiting').reviewerId, isNull);
+    expect(api.taskOf('web-waiting').proofRule, isNull);
   });
 
   test('tabs hold their own tasks: a division tab only tasks with no '
@@ -96,15 +96,18 @@ void main() {
     expect(leads.first.user.name, 'Ana');
   });
 
-  test('detail: the reviewer decides, the proof is there, a cancelled '
+  test('detail: a reviewer decides (0040), the proof is there, a cancelled '
       'project is read-only', () async {
     final ana = fixtureApi(today: today, viewer: 'ana');
     final review = await ana.detail(ana.taskOf('web-review'));
     expect(review.canReview, isTrue);
     expect(review.proof?.kind, ProofKind.link);
 
+    // Mira owns tasko-web, so she reviews its tasks too; Budi is assigned.
     final mira = fixtureApi(today: today);
-    expect((await mira.detail(mira.taskOf('web-review'))).canReview, isFalse);
+    expect((await mira.detail(mira.taskOf('web-review'))).canReview, isTrue);
+    final budi = fixtureApi(today: today, viewer: 'budi');
+    expect((await budi.detail(budi.taskOf('web-review'))).canReview, isFalse);
     expect((await mira.detail(mira.taskOf('cms-frozen'))).readOnly, isTrue);
   });
 

@@ -43,6 +43,7 @@ abstract interface class TasksApi {
     required Priority priority,
     DateTime? dueDate,
     int? assigneeId,
+    ProofKind? proofRule,
     Repeat? repeat,
   });
 
@@ -330,6 +331,7 @@ class FakeTasksApi implements TasksApi {
     required Priority priority,
     DateTime? dueDate,
     int? assigneeId,
+    ProofKind? proofRule,
     Repeat? repeat,
   }) async {
     final personal = tab.kind == TabKind.private;

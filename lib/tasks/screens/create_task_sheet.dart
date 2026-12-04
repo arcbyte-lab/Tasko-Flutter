@@ -51,7 +51,9 @@ class _CreateTaskPanel extends StatelessWidget {
         state: state,
         today: today,
         isTeam: cubit.isTeam,
-        canRepeat: canManageRepeats(cubit.tab),
+        // Recurring is the schedule of 0024: hidden until F8 builds it
+        // (owner, 2026-12-04).
+        canRepeat: false,
         onTab: tabs == null
             ? null
             : () async {
@@ -93,11 +95,21 @@ class _CreateTaskPanel extends StatelessWidget {
           );
           if (v != null) cubit.setRepeat(v.$1);
         },
-        // The proof rule is saved from A29 on (phase 4, decision 0030).
-        onProof: () => showToast(context, 'Proof types come with phase 4'),
+        onProof: () async {
+          final v = await showPicker<({ProofKind? proof})>(
+            context,
+            ProofPicker(initial: state.proofRule),
+          );
+          if (v != null) cubit.setProofRule(v.proof);
+        },
         onDone: () async {
           final task = await cubit.submit();
-          if (task != null && context.mounted) Navigator.pop(context, task);
+          if (!context.mounted) return;
+          if (task != null) {
+            Navigator.pop(context, task);
+          } else if (cubit.state.failed) {
+            showToast(context, "Couldn't create the task");
+          }
         },
       ),
     );

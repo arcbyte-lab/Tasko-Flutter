@@ -241,6 +241,66 @@ class _PriorityPickerState extends State<PriorityPicker> {
   );
 }
 
+/// PROOF TYPE (frame `… ! paperclip-clicked ! proof-type-sheet`, 0030):
+/// File, Image or URL link; tapping the chosen one again clears it, so the
+/// task needs no proof. Resolves to a record, so "none" differs from Cancel.
+class ProofPicker extends StatefulWidget {
+  const ProofPicker({super.key, required this.initial});
+
+  final ProofKind? initial;
+
+  @override
+  State<ProofPicker> createState() => _ProofPickerState();
+}
+
+class _ProofPickerState extends State<ProofPicker> {
+  late ProofKind? _value = widget.initial;
+
+  static const _options = [
+    (ProofKind.file, 'File', Icons.insert_drive_file_outlined),
+    (ProofKind.image, 'Image', Icons.image_outlined),
+    (ProofKind.link, 'URL link', Icons.link),
+  ];
+
+  @override
+  Widget build(BuildContext context) => PickerFrame(
+    label: 'PROOF TYPE',
+    onDone: () => Navigator.pop(context, (proof: _value)),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (kind, label, icon) in _options)
+          InkWell(
+            onTap: () => setState(() => _value = _value == kind ? null : kind),
+            child: Container(
+              height: 46,
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: _c(context).borderDefault),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(icon, size: 20, color: _c(context).textMuted),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(label, style: const TextStyle(fontSize: 15)),
+                  ),
+                  if (_value == kind)
+                    Icon(
+                      Icons.check,
+                      color: _c(context).actionPrimary,
+                      semanticLabel: 'chosen',
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
 /// A month grid and a time. A new date starts at 09:00 (as in Santian).
 /// Without [withTime], a day only: a project's due date (owner, 2026-12-03).
 class DueDatePicker extends StatefulWidget {
