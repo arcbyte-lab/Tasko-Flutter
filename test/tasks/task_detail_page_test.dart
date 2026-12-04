@@ -94,7 +94,7 @@ void main() {
           onExtension: () {},
           onDiscussion: () {},
           onEdit: () {},
-          onMore: () {},
+          onArchive: () {},
           onTickSubtask: ticked.add,
           onAddSubtask: (name, who) => added.add((name, who)),
           onEditSubtask: (sub, name, who) => edited.add((sub, name, who)),

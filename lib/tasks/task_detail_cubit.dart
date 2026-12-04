@@ -204,8 +204,10 @@ class TaskDetailCubit extends Cubit<TaskDetailState> {
     await load(); // shows the proof
   }
 
+  /// Reloads after: the submission shows its decision (v2-A17).
   Future<void> approve() async {
     emit(state.copyWith(task: await _api.review(state.task, approve: true)));
+    await load();
   }
 
   Future<void> reject(String reason) async {
@@ -214,6 +216,7 @@ class TaskDetailCubit extends Cubit<TaskDetailState> {
         task: await _api.review(state.task, approve: false, reason: reason),
       ),
     );
+    await load();
   }
 
   Future<void> requestExtension(DateTime newDue, String reason) async {

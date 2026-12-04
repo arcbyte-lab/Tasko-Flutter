@@ -4,6 +4,7 @@ import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/fixture_tasks_api.dart';
 import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/screens/task_detail_page.dart';
+import 'package:tasko/tasks/screens/task_sheets.dart';
 
 import '../fixture.dart';
 
@@ -77,6 +78,25 @@ void main() {
         await tester.tap(find.text('Submit proof'));
         await tester.pumpAndSettle();
         expect(find.textContaining('link to the image'), findsWidgets);
+        bool sendable() =>
+            tester
+                .widget<FilledButton>(
+                  find.widgetWithText(FilledButton, 'send for review'),
+                )
+                .onPressed !=
+            null;
+        expect(sendable(), isFalse);
+        await tester.enterText(find.byType(TextField).last, 'not a link');
+        await tester.pump();
+        expect(sendable(), isFalse);
+        await tester.enterText(
+          find.byType(TextField).last,
+          'https://x.dev/a.png',
+        );
+        await tester.pump();
+        await tester.tap(find.text('send for review'));
+        await tester.pumpAndSettle();
+        expect(api.taskOf('web-needs-proof').status, TaskStatus.review);
       });
 
       testWidgets('edit as a reviewer: priority and proof rule, then save', (
@@ -159,6 +179,141 @@ void main() {
         await tester.tap(find.byKey(const Key('edit-proof')));
         await tester.pumpAndSettle();
         expect(find.text('PROOF TYPE'), findsNothing);
+      });
+
+      testWidgets(
+        'More › Archive asks first, then archives with its sub-tasks',
+        (tester) async {
+          await open(tester, theme, 'mira', 'web-parent');
+          await tester.tap(find.byTooltip('More'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Archive'));
+          await tester.pumpAndSettle();
+          expect(find.text('ARCHIVE TASK'), findsOneWidget);
+          expect(
+            find.text('Archive “Ship the settings page”?'),
+            findsOneWidget,
+          );
+          expect(find.textContaining('with its 4 sub-tasks'), findsOneWidget);
+          await tester.tap(find.text('Cancel'));
+          await tester.pumpAndSettle();
+          expect(find.text('Ship the settings page'), findsOneWidget);
+
+          await tester.tap(find.byTooltip('More'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Archive'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Archive').last);
+          await tester.pumpAndSettle();
+          expect(find.text('open'), findsOneWidget); // back where it came from
+          expect(
+            () => api.task(api.idOf('tasks', 'web-parent')),
+            throwsA(anything),
+          );
+        },
+      );
+
+      testWidgets('no More for someone who didn’t create the task', (
+        tester,
+      ) async {
+        await open(tester, theme, 'budi', 'web-resubmitted');
+        expect(find.byTooltip('More'), findsNothing);
+      });
+
+      testWidgets('SUBMISSIONS: under review, then declined with the note', (
+        tester,
+      ) async {
+        await open(tester, theme, 'budi', 'web-resubmitted');
+        await tester.tap(find.byTooltip('Submitted proofs'));
+        await tester.pumpAndSettle();
+        expect(find.text('SUBMISSIONS · 2'), findsOneWidget);
+        expect(find.text('Under Review'), findsOneWidget);
+        expect(find.text('Declined'), findsOneWidget);
+        expect(
+          find.textContaining('Ana: The link is private.'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        expect(find.text('SUBMISSIONS · 2'), findsNothing);
+      });
+
+      testWidgets('a reviewer declines with a note; it shows in SUBMISSIONS', (
+        tester,
+      ) async {
+        await open(tester, theme, 'ana', 'web-resubmitted');
+        await tester.tap(find.text('Reject'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).last, 'Add the date');
+        await tester.pump();
+        await tester.tap(find.widgetWithText(FilledButton, 'reject'));
+        await tester.pumpAndSettle();
+        expect(api.taskOf('web-resubmitted').status, TaskStatus.inProgress);
+        await tester.tap(find.byTooltip('Submitted proofs'));
+        await tester.pumpAndSettle();
+        expect(find.text('Me: Add the date'), findsOneWidget);
+      });
+
+      testWidgets('REQUEST EXTENSION: a new date and a reason, then pending', (
+        tester,
+      ) async {
+        await open(tester, theme, 'budi', 'web-needs-proof');
+        await tester.tap(find.byTooltip('Request extension'));
+        await tester.pumpAndSettle();
+        expect(find.text('REQUEST EXTENSION'), findsOneWidget);
+        bool sendable() =>
+            tester
+                .widget<TextButton>(
+                  find.widgetWithText(TextButton, 'Send request'),
+                )
+                .onPressed !=
+            null;
+        expect(sendable(), isFalse);
+        await tester.tap(find.byKey(const Key('extension-new-due')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel('Due 14'));
+        await tester.tap(find.widgetWithText(TextButton, 'Done').last);
+        await tester.pumpAndSettle();
+        expect(sendable(), isFalse); // the reason is required
+        await tester.enterText(
+          find.byKey(const Key('extension-reason')),
+          'Waiting on the final screenshots from design, which need one more '
+                  'review round with marketing before they can be shared. ' *
+              3,
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('Send request'));
+        await tester.pumpAndSettle();
+        expect(find.text('extension requested'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 3));
+        expect(find.byTooltip('Extension pending'), findsOneWidget);
+      });
+
+      testWidgets('an empty history', (tester) async {
+        tester.view.physicalSize = const Size(393 * 3, 852 * 3);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showSubmissions(
+                  context,
+                  proofs: const [],
+                  meId: 1,
+                  today: today,
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        expect(find.text('SUBMISSIONS · 0'), findsOneWidget);
+        expect(find.text('Nothing sent yet.'), findsOneWidget);
       });
 
       testWidgets('a parent with its sub-tasks, "1 of 4"', (tester) async {

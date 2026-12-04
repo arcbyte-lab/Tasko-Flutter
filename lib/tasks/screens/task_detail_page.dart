@@ -17,7 +17,7 @@ import '../../widgets/round_button.dart';
 import '../../widgets/task_checkbox.dart';
 import '../../widgets/user_avatar.dart';
 import 'task_detail_parts.dart';
-import 'task_detail_sheet.dart';
+import 'task_sheets.dart';
 import 'task_edit_parts.dart';
 import '../http_tasks_api.dart' show ApiException;
 
@@ -61,30 +61,20 @@ class _TaskDetailRoute extends StatelessWidget {
     return BlocBuilder<TaskDetailCubit, TaskDetailState>(
       builder: (context, state) {
         final task = state.task;
-        // ponytail: archive and the more menu still live in the v1 sheet;
-        // B27 brings the v2 menu and drops this.
-        Future<void> v1Sheet() async {
-          final archived = await showTaskDetailSheet(
-            context,
-            api: api,
-            task: task,
-            today: today,
-          );
-          if (!context.mounted) return;
-          if (archived) return Navigator.pop(context);
-          await cubit.load();
-        }
-
         return TaskDetailPage(
           state: state,
           today: today,
           from: from,
           onBack: () => Navigator.pop(context),
           onRetry: cubit.retry,
-          onProofs: () =>
-              showProofListSheet(context, state.detail!.proofs, today),
+          onProofs: () => showSubmissions(
+            context,
+            proofs: state.detail!.proofs,
+            meId: state.me?.id,
+            today: today,
+          ),
           onExtension: () async {
-            final v = await showExtensionSheet(
+            final v = await showExtensionRequest(
               context,
               currentDue: task.dueDate,
               today: today,
@@ -95,7 +85,20 @@ class _TaskDetailRoute extends StatelessWidget {
           },
           onDiscussion: () => showTaskDiscussion(context, cubit, today),
           onEdit: cubit.startEdit,
-          onMore: v1Sheet,
+          onArchive: () async {
+            final yes = await showArchiveConfirm(
+              context,
+              name: task.name,
+              subtasks: state.detail!.subtasks.length,
+            );
+            if (!yes || !context.mounted) return;
+            try {
+              await cubit.archive();
+              if (context.mounted) Navigator.pop(context);
+            } on ApiException catch (e) {
+              if (context.mounted) showToast(context, e.message);
+            }
+          },
           edit: EditCallbacks(
             onName: cubit.editName,
             onNote: cubit.editNote,
@@ -162,7 +165,7 @@ class TaskDetailPage extends StatelessWidget {
     required this.onExtension,
     required this.onDiscussion,
     required this.onEdit,
-    required this.onMore,
+    required this.onArchive,
     required this.onTickSubtask,
     required this.onAddSubtask,
     required this.onEditSubtask,
@@ -186,7 +189,7 @@ class TaskDetailPage extends StatelessWidget {
   final VoidCallback onExtension;
   final VoidCallback onDiscussion;
   final VoidCallback onEdit;
-  final VoidCallback onMore;
+  final VoidCallback onArchive;
   final ValueChanged<Task> onTickSubtask;
   final void Function(String name, Member? assignee) onAddSubtask;
   final void Function(Task sub, String name, Member? assignee) onEditSubtask;
@@ -241,7 +244,7 @@ class TaskDetailPage extends StatelessWidget {
               onExtension: onExtension,
               onDiscussion: onDiscussion,
               onEdit: editing ? edit.onCancel : onEdit,
-              onMore: onMore,
+              onArchive: onArchive,
             ),
             Expanded(child: body),
             if (editing)
@@ -280,7 +283,7 @@ class _TopBar extends StatelessWidget {
     required this.onExtension,
     required this.onDiscussion,
     required this.onEdit,
-    required this.onMore,
+    required this.onArchive,
   });
 
   final String from;
@@ -293,7 +296,7 @@ class _TopBar extends StatelessWidget {
   final VoidCallback onExtension;
   final VoidCallback onDiscussion;
   final VoidCallback onEdit;
-  final VoidCallback onMore;
+  final VoidCallback onArchive;
 
   @override
   Widget build(BuildContext context) {
@@ -337,8 +340,38 @@ class _TopBar extends StatelessWidget {
               active: editing,
               onTap: onEdit,
             ),
-          if (write)
-            RoundButton(icon: Icons.more_horiz, tooltip: 'More', onTap: onMore),
+          // `more ! menu`: Archive, for the task's creator (0030).
+          if (write && d.canArchive)
+            MenuAnchor(
+              style: MenuStyle(
+                backgroundColor: WidgetStatePropertyAll(
+                  AppColors.of(context).surfaceRaised,
+                ),
+              ),
+              menuChildren: [
+                MenuItemButton(
+                  leadingIcon: Icon(
+                    Icons.delete_outline,
+                    color: AppColors.of(context).tintRedText,
+                  ),
+                  onPressed: onArchive,
+                  child: Text(
+                    'Archive',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.of(context).tintRedText,
+                    ),
+                  ),
+                ),
+              ],
+              builder: (context, menu, _) => RoundButton(
+                icon: Icons.more_horiz,
+                tooltip: 'More',
+                active: menu.isOpen,
+                onTap: () => menu.isOpen ? menu.close() : menu.open(),
+              ),
+            ),
         ],
       ),
     );
