@@ -46,6 +46,35 @@ class TaskDetailState {
   User? userOf(int? id) =>
       members.map((m) => m.user).where((u) => u.id == id).firstOrNull;
 
+  bool get _write => me != null && detail != null && !detail!.readOnly;
+
+  /// The task's creator or one of its reviewers (0040): they change the due
+  /// date, the assignee and the proof rule. The server lists the reviewers.
+  bool get isLead =>
+      _write &&
+      !task.personal &&
+      (task.creatorId == me!.id ||
+          detail!.reviewers.any((u) => u.id == me!.id));
+
+  /// Edit mode: a personal task's owner, or a team task's assignee or leads.
+  bool get canEdit =>
+      _write && (task.personal || isLead || task.assigneeId == me!.id);
+
+  /// The assignee can't move the due date, only ask for more time (0018).
+  bool get canEditDue => task.personal ? canEdit : isLead;
+  bool get canEditAssignee => isLead;
+
+  /// Not while it waits on a review: the rule it was sent under stands.
+  bool get canEditProofRule => isLead && task.status != TaskStatus.review;
+
+  /// Add, rename and delete sub-tasks: the parent's editors (0028).
+  bool get canChangeSubtasks => !isSubtask && canEdit;
+
+  /// Until uploads land (v2-B24), an Image or File task takes a link to the
+  /// file as its proof (owner, 2026-12-04).
+  bool get linkStandsIn =>
+      task.proofRule == ProofKind.image || task.proofRule == ProofKind.file;
+
   DetailAction get action => me == null || detail == null || detail!.readOnly
       ? DetailAction.none
       : actionFor(task, viewerId: me!.id, canReview: detail!.canReview);
@@ -129,6 +158,8 @@ class TaskDetailCubit extends Cubit<TaskDetailState> {
   void editNote(String v) => _draft((d) => d.copyWith(description: () => v));
   void setPriority(Priority p) => _draft((d) => d.copyWith(priority: p));
   void setDueDate(DateTime v) => _draft((d) => d.copyWith(dueDate: v));
+  void setProofRule(ProofKind? k) =>
+      _draft((d) => d.copyWith(proofRule: () => k));
 
   void setAssignee(Member m) {
     _draft((d) => d.copyWith(assigneeId: () => m.user.id));
@@ -200,10 +231,24 @@ class TaskDetailCubit extends Cubit<TaskDetailState> {
     await load();
   }
 
-  Future<void> addSubtask(String name) async {
+  /// [assignee] null: the parent's assignee.
+  Future<void> addSubtask(String name, {Member? assignee}) async {
     final v = name.trim();
     if (v.isEmpty) return;
-    await _api.createSubtask(state.task, v);
+    await _api.createSubtask(state.task, v, assigneeId: assignee?.user.id);
+    await load();
+  }
+
+  /// A blank name keeps the old one.
+  Future<void> renameSubtask(Task sub, String name) async {
+    final v = name.trim();
+    if (v.isEmpty || v == sub.name) return;
+    await _api.renameSubtask(state.task, sub, v);
+    await load();
+  }
+
+  Future<void> deleteSubtask(Task sub) async {
+    await _api.deleteSubtask(state.task, sub);
     await load();
   }
 

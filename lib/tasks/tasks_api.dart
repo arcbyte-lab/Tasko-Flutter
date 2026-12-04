@@ -47,13 +47,19 @@ abstract interface class TasksApi {
     Repeat? repeat,
   });
 
-  /// Saves [task]'s editable fields: name, description, priority, due date
-  /// and assignee.
+  /// Saves [task]'s editable fields: name, description, priority, due date,
+  /// assignee and proof rule. Only a reviewer changes the due date, the
+  /// assignee or the proof rule, and the rule not while in review (0018, 0040).
   Future<Task> updateTask(Task task);
 
   Future<TaskDetail> detail(Task task);
 
-  Future<Task> createSubtask(Task parent, String name);
+  /// [assigneeId] null: the parent's assignee, if still in the tab.
+  Future<Task> createSubtask(Task parent, String name, {int? assigneeId});
+
+  /// The parent's editors rename or delete a sub-task (0028).
+  Future<Task> renameSubtask(Task parent, Task sub, String name);
+  Future<void> deleteSubtask(Task parent, Task sub);
 
   Future<Comment> addComment(Task task, String body);
 
@@ -520,7 +526,11 @@ class FakeTasksApi implements TasksApi {
       : canViewDivisionLog(_mine(tab));
 
   @override
-  Future<Task> createSubtask(Task parent, String name) async => _add(
+  Future<Task> createSubtask(
+    Task parent,
+    String name, {
+    int? assigneeId,
+  }) async => _add(
     _tabOf(parent),
     Task(
       id: _nextId(),
@@ -528,10 +538,18 @@ class FakeTasksApi implements TasksApi {
       parentId: parent.id,
       personal: parent.personal,
       status: parent.personal ? TaskStatus.todo : TaskStatus.waiting,
-      assigneeId: parent.assigneeId,
+      assigneeId: assigneeId ?? parent.assigneeId,
     ),
     creator: _me,
   );
+
+  @override
+  Future<Task> renameSubtask(Task parent, Task sub, String name) async =>
+      _replace(sub.copyWith(name: name));
+
+  @override
+  Future<void> deleteSubtask(Task parent, Task sub) async =>
+      _tasks[_tabOf(parent)]!.removeWhere((t) => t.id == sub.id);
 
   @override
   Future<Comment> addComment(Task task, String body) async {

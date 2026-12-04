@@ -39,10 +39,13 @@ class FixtureTasksApi implements TasksApi {
     for (final n in _list('notifications')) {
       if (n['user'] == _meId) _notifications.add(_notification(n));
     }
-    // A task in review was sent with its proof, as the seed script writes it.
+    _loadDetailCases();
+    // A task in review was sent with its proof, as the seed script writes it,
+    // unless `proofs` lists its submissions (v2-A16).
     for (final t in _tasks.values) {
       final kind = t.proofRule;
       if (t.status != TaskStatus.review || kind == null) continue;
+      if (_proofs.containsKey(t.id)) continue;
       _proofs[t.id] = [
         Proof(
           url: kind == ProofKind.link
@@ -53,6 +56,119 @@ class FixtureTasksApi implements TasksApi {
           kind: kind,
         ),
       ];
+    }
+  }
+
+  /// F5's cases (v2-A16, A17): submissions with their reviews, extension
+  /// requests and comments. A submission's review is the first decision
+  /// after it and before the next one, as the server pairs them.
+  void _loadDetailCases() {
+    DateTime ago(Map<String, dynamic> r) =>
+        _now.subtract(Duration(hours: r['hoursAgo'] as int? ?? 0));
+    List<Map<String, dynamic>> listed(String kind) =>
+        _json[kind] == null ? const [] : _list(kind);
+    final reviews = listed('reviews');
+    final byTask = <int, List<Map<String, dynamic>>>{};
+    for (final p in listed('proofs')) {
+      (byTask[p['task'] as int] ??= []).add(p);
+    }
+    for (final MapEntry(key: taskId, value: sent) in byTask.entries) {
+      final t = _tasks[taskId];
+      if (t == null) continue;
+      sent.sort((a, b) => ago(b).compareTo(ago(a))); // newest first
+      _proofs[taskId] = [
+        for (final (i, p) in sent.indexed)
+          () {
+            final at = ago(p);
+            final next = i == 0 ? null : ago(sent[i - 1]);
+            final r = reviews
+                .where(
+                  (r) =>
+                      r['task'] == taskId &&
+                      !ago(r).isBefore(at) &&
+                      (next == null || ago(r).isBefore(next)),
+                )
+                .firstOrNull;
+            final proof = Proof(
+              url: 'https://example.com/proof/$taskId/${sent.length - i}',
+              author: _user(p['user'] as int),
+              createdAt: at,
+              kind: ProofKind.link,
+            );
+            return r == null
+                ? proof
+                : proof.decided(
+                    r['decision'] == 'approved'
+                        ? ProofReview.approved
+                        : ProofReview.rejected,
+                    _user(r['reviewer'] as int),
+                    note: r['reason'] as String?,
+                  );
+          }(),
+      ];
+    }
+    for (final x in listed('extensionRequests')) {
+      _extensions[x['task'] as int] = _day(x['dueInDays'])!;
+    }
+    for (final c in listed('comments')) {
+      (_comments[c['task'] as int] ??= []).add(
+        Comment(
+          author: _user(c['user'] as int),
+          body: c['body'] as String,
+          createdAt: ago(c),
+        ),
+      );
+    }
+    for (final list in _comments.values) {
+      list.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    }
+  }
+
+  /// Who may decide [t] (0040), by name, whoever is viewing: a project
+  /// task's creator, PIC and owner; a division task's creator and leads.
+  List<User> _reviewersOf(Task t) {
+    final place = _place[t.parentId ?? t.id]!;
+    final ids = place.project != null
+        ? [
+            for (final m in _list('projectMembers'))
+              if (m['project'] == place.project &&
+                  (m['user'] == t.creatorId ||
+                      m['role'] == 'owner' ||
+                      m['role'] == 'person-in-charge'))
+                m['user'] as int,
+          ]
+        : [
+            for (final m in _list('divisionMembers'))
+              if (m['division'] == place.division &&
+                  (m['user'] == t.creatorId ||
+                      m['role'] == 'admin' ||
+                      m['role'] == 'supervisor'))
+                m['user'] as int,
+          ];
+    return [
+      for (final id in {...ids}) _user(id),
+    ]..sort((a, b) => a.name.compareTo(b.name));
+  }
+
+  /// The server's checks for changing team task [t]: its project is open
+  /// (0029).
+  void _assertTaskOpen(Task t) {
+    if (!t.personal && isReadOnly(_tabOf(t))) {
+      throw const ApiException(409, 'This project is cancelled');
+    }
+  }
+
+  /// The parent's creator, assignee or reviewers change its sub-tasks (0028).
+  void _assertParentEditor(Task parent) {
+    _assertTaskOpen(parent);
+    if (parent.personal) return;
+    if (parent.creatorId != _meId &&
+        parent.assigneeId != _meId &&
+        !isReviewer(parent, _tabOf(parent), _meId)) {
+      throw const ApiException(
+        403,
+        "Only the task's creator, assignee or a reviewer can change its sub-tasks",
+      );
     }
   }
 
@@ -285,6 +401,15 @@ class FixtureTasksApi implements TasksApi {
     String? proofUrl,
   }) async {
     final now = (task.personal ? _personal : _tasks)[task.id]!;
+    _assertTaskOpen(now);
+    // The parent gate (0028): no review or done while a sub-task is open.
+    final finishing = status == TaskStatus.review || status == TaskStatus.done;
+    if (finishing &&
+        (now.personal ? _personal : _tasks).values.any(
+          (s) => s.parentId == now.id && s.status != TaskStatus.done,
+        )) {
+      throw const ApiException(409, 'Finish its sub-tasks first');
+    }
     if (proofUrl != null) {
       (_proofs[task.id] ??= []).insert(
         0,
@@ -379,8 +504,52 @@ class FixtureTasksApi implements TasksApi {
     return _put(t);
   }
 
+  /// The server's checks (0018, 0040, v2-A17): the assignee edits the rest;
+  /// only the creator or a reviewer changes the due date, the assignee or
+  /// the proof rule, and the rule not while in review.
   @override
-  Future<Task> updateTask(Task task) async => _put(task);
+  Future<Task> updateTask(Task task) async {
+    final before = (task.personal ? _personal : _tasks)[task.id]!;
+    _assertTaskOpen(before);
+    if (!before.personal) {
+      final lead =
+          before.creatorId == _meId ||
+          isReviewer(before, _tabOf(before), _meId);
+      if (!lead && before.assigneeId != _meId) {
+        throw const ApiException(
+          403,
+          'Only the assignee, the creator or a reviewer can edit this task',
+        );
+      }
+      if (!lead && task.assigneeId != before.assigneeId) {
+        throw const ApiException(
+          403,
+          'Only the creator or a reviewer can reassign this task',
+        );
+      }
+      if (!lead && task.dueDate != before.dueDate) {
+        throw const ApiException(
+          403,
+          'Only the creator or a reviewer can change the due date; ask for an extension instead',
+        );
+      }
+      if (task.proofRule != before.proofRule) {
+        if (!lead) {
+          throw const ApiException(
+            403,
+            'Only the creator or a reviewer can change the proof rule',
+          );
+        }
+        if (before.status == TaskStatus.review) {
+          throw const ApiException(
+            409,
+            'The proof rule cannot change while the task is in review',
+          );
+        }
+      }
+    }
+    return _put(task);
+  }
 
   @override
   Future<TaskDetail> detail(Task task) async {
@@ -397,7 +566,8 @@ class FixtureTasksApi implements TasksApi {
       proof: _proofs[t.id]?.firstOrNull,
       proofs: [...?_proofs[t.id]],
       pendingExtension: _extensions[t.id],
-      canReview: canDecideReview(t, tab, _meId),
+      reviewers: t.personal ? const [] : _reviewersOf(t),
+      canReview: canDecideReview(t, tab, _meId, readOnly: isReadOnly(tab)),
       canArchive: t.creatorId == _meId,
       canRequestExtension:
           !t.personal && t.assigneeId == _meId && !isReviewer(t, tab, _meId),
@@ -405,20 +575,48 @@ class FixtureTasksApi implements TasksApi {
     );
   }
 
+  /// The server's checks; the assignee picked, else the parent's.
   @override
-  Future<Task> createSubtask(Task parent, String name) async => _put(
-    Task(
-      id: ++_nextId,
-      name: name,
-      status: parent.personal ? TaskStatus.todo : TaskStatus.waiting,
-      parentId: parent.id,
-      creatorId: _meId,
-      personal: parent.personal,
-    ),
-  );
+  Future<Task> createSubtask(
+    Task parent,
+    String name, {
+    int? assigneeId,
+  }) async {
+    final p = (parent.personal ? _personal : _tasks)[parent.id]!;
+    _assertParentEditor(p);
+    if (p.parentId != null) {
+      throw const ApiException(422, 'A sub-task cannot have sub-tasks');
+    }
+    return _put(
+      Task(
+        id: ++_nextId,
+        name: name,
+        status: p.personal ? TaskStatus.todo : TaskStatus.waiting,
+        parentId: p.id,
+        creatorId: _meId,
+        personal: p.personal,
+        assigneeId: p.personal ? null : assigneeId ?? p.assigneeId,
+      ),
+    );
+  }
+
+  @override
+  Future<Task> renameSubtask(Task parent, Task sub, String name) async {
+    _assertParentEditor((parent.personal ? _personal : _tasks)[parent.id]!);
+    final now = (sub.personal ? _personal : _tasks)[sub.id]!;
+    return _put(now.copyWith(name: name));
+  }
+
+  /// Archived, as the server does (0019): it leaves the detail.
+  @override
+  Future<void> deleteSubtask(Task parent, Task sub) async {
+    _assertParentEditor((parent.personal ? _personal : _tasks)[parent.id]!);
+    (sub.personal ? _personal : _tasks).remove(sub.id);
+  }
 
   @override
   Future<Comment> addComment(Task task, String body) async {
+    if (!task.personal) _assertTaskOpen(_tasks[task.id] ?? task);
     final c = Comment(
       author: _user(_meId),
       body: body,
@@ -442,7 +640,20 @@ class FixtureTasksApi implements TasksApi {
     if (t.status != TaskStatus.review) {
       throw const ApiException(409, 'This task is not in review');
     }
-    return setStatus(t, approve ? TaskStatus.done : TaskStatus.inProgress);
+    final next = await setStatus(
+      t,
+      approve ? TaskStatus.done : TaskStatus.inProgress,
+    );
+    // The decision lands on the newest submission (v2-A17).
+    final sent = _proofs[t.id];
+    if (sent != null && sent.isNotEmpty) {
+      sent[0] = sent[0].decided(
+        approve ? ProofReview.approved : ProofReview.rejected,
+        _user(_meId),
+        note: approve ? null : reason?.trim(),
+      );
+    }
+    return next;
   }
 
   @override
@@ -451,12 +662,42 @@ class FixtureTasksApi implements TasksApi {
     DateTime newDue,
     String reason,
   ) async {
-    _extensions[task.id] = newDue;
+    // The server's checks (0018).
+    final t = _tasks[task.id]!;
+    _assertTaskOpen(t);
+    if (t.assigneeId != _meId || isReviewer(t, _tabOf(t), _meId)) {
+      throw const ApiException(
+        403,
+        'Only the assignee, when not a reviewer, can ask for more time',
+      );
+    }
+    if (reason.trim().isEmpty) {
+      throw const ApiException(400, 'reason must be a non-empty string');
+    }
+    if (!isOpen(t)) {
+      throw const ApiException(422, 'Only an open task can get more time');
+    }
+    if (t.dueDate != null && !newDue.isAfter(t.dueDate!)) {
+      throw const ApiException(
+        422,
+        'newDue must be later than the current due date',
+      );
+    }
+    if (_extensions.containsKey(t.id)) {
+      throw const ApiException(409, 'A request is already waiting');
+    }
+    _extensions[t.id] = newDue;
   }
 
+  /// Only its creator archives a task (0030); its sub-tasks go with it.
   @override
   Future<void> archiveTask(Task task) async {
-    _tasks.remove(task.id);
+    final t = _tasks[task.id]!;
+    _assertTaskOpen(t);
+    if (t.creatorId != _meId) {
+      throw const ApiException(403, 'Only the creator can archive this task');
+    }
+    _tasks.removeWhere((id, x) => id == t.id || x.parentId == t.id);
   }
 
   /// As the server: 404 for no such task, 403 outside the viewer's tabs.
