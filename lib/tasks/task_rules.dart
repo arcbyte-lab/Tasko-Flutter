@@ -339,8 +339,9 @@ bool canViewDivisionLog(TaskTab tab) => canCreateProject(tab);
 /// persons-in-charge. Leading its division is not enough (decision 0014).
 bool canViewProjectLog(TaskTab tab) => canManageMembers(tab);
 
-/// The viewer reviews tasks in [tab] (arcbyte decision 0004): a division's
-/// admins and supervisors, a project's owner and person-in-charge.
+/// The viewer manages [tab], so reviews its tasks (0040): a division's
+/// admins and supervisors, a project's owner and person-in-charge. A task's
+/// creator reviews it too: see [isReviewer].
 bool canReview(TaskTab tab) => canCreateProject(tab) || canManageMembers(tab);
 
 /// [t], which lives in [tab], shows in "my tasks" for user [meId]
@@ -349,7 +350,7 @@ bool canReview(TaskTab tab) => canCreateProject(tab) || canManageMembers(tab);
 bool isMine(Task t, TaskTab tab, int meId) =>
     tab.kind == TabKind.private ||
     t.assigneeId == meId ||
-    (t.status == TaskStatus.review && canReview(tab));
+    (t.status == TaskStatus.review && isReviewer(t, tab, meId));
 
 /// What the calendar counts in "my tasks": open tasks, and reviews, which
 /// are open for their reviewer.
@@ -410,66 +411,38 @@ Workload countWorkload(
   );
 }
 
-/// The reviewer a new task starts with (arcbyte decision 0036): none without
-/// a proof rule; a recurring occurrence's is its schedule's creator; else the
-/// project's person-in-charge, else the division's first lead (admin or
-/// supervisor) by join date. The creator may pick anyone else.
-int? defaultReviewerId({
-  required ProofKind? proofRule,
-  List<Member> projectMembers = const [],
-  List<Member> divisionMembers = const [],
-  RecurringTask? schedule,
-}) {
-  if (proofRule == null) return null;
-  if (schedule != null) return schedule.creatorId;
-  final pic = _firstJoined(
-    projectMembers.where((m) => m.role == 'person-in-charge'),
-  );
-  final lead = _firstJoined(
-    divisionMembers.where((m) => m.role == 'admin' || m.role == 'supervisor'),
-  );
-  return (pic ?? lead)?.user.id;
-}
+/// [viewerId] may approve or reject [t], which lives in [tab] (0040): its
+/// creator, or a manager of where it lives (a project's owner or PIC, a
+/// division's admins and supervisors). The assignee may be one. [tab]
+/// carries the viewer's role there.
+bool isReviewer(Task t, TaskTab tab, int viewerId) =>
+    !t.personal && (t.creatorId == viewerId || canReview(tab));
 
-/// The member who joined first; an unknown date counts as last, and a tie
-/// keeps the list's order, as the server's `order by created_at, id`.
-Member? _firstJoined(Iterable<Member> members) {
-  Member? first;
-  for (final m in members) {
-    final a = m.joinedAt, b = first?.joinedAt;
-    if (first == null || (a != null && (b == null || a.isBefore(b)))) {
-      first = m;
-    }
-  }
-  return first;
-}
-
-/// [viewerId] is the one who approves or rejects [t] (0036). The assignee
-/// may be the reviewer.
-bool isReviewer(Task t, int viewerId) =>
-    t.proofRule != null && t.reviewerId == viewerId;
-
-/// [viewerId] may approve or reject [t] now: it is in review, they are its
-/// reviewer, and its project is not cancelled (0029).
-bool canDecideReview(Task t, int viewerId, {bool readOnly = false}) =>
-    !readOnly && t.status == TaskStatus.review && isReviewer(t, viewerId);
+/// [viewerId] may approve or reject [t] now: it is in review, they review
+/// it (0040), and its project is not cancelled (0029).
+bool canDecideReview(
+  Task t,
+  TaskTab tab,
+  int viewerId, {
+  bool readOnly = false,
+}) =>
+    !readOnly && t.status == TaskStatus.review && isReviewer(t, tab, viewerId);
 
 /// [viewerId] may edit [t]: a personal task's owner, or a team task's
-/// assignee, creator or reviewer (0007, 0036). Nothing in a cancelled
-/// project (0029).
-bool canEditTask(Task t, int viewerId, {bool readOnly = false}) =>
+/// assignee or reviewers (0007, 0040). Nothing in a cancelled project (0029).
+bool canEditTask(Task t, TaskTab tab, int viewerId, {bool readOnly = false}) =>
     !readOnly &&
     (t.personal
         ? t.creatorId == viewerId
-        : t.assigneeId == viewerId ||
-              t.creatorId == viewerId ||
-              t.reviewerId == viewerId);
+        : t.assigneeId == viewerId || isReviewer(t, tab, viewerId));
 
-/// Only a team task's creator and reviewer change its assignee (0007, 0036).
-bool canChangeAssignee(Task t, int viewerId, {bool readOnly = false}) =>
-    !readOnly &&
-    !t.personal &&
-    (t.creatorId == viewerId || t.reviewerId == viewerId);
+/// Only a team task's reviewers change its assignee (0007, 0040).
+bool canChangeAssignee(
+  Task t,
+  TaskTab tab,
+  int viewerId, {
+  bool readOnly = false,
+}) => !readOnly && isReviewer(t, tab, viewerId);
 
 /// A cancelled project's tasks can be read, not changed (0029).
 bool isReadOnly(TaskTab tab) => tab.cancelled;

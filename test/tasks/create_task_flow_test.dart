@@ -99,12 +99,23 @@ void main() {
     expect(find.text('Medium · Me'), findsOneWidget);
   });
 
-  testWidgets('proof says it comes with phase 4 (0030)', (tester) async {
+  testWidgets('proof: PROOF TYPE offers File, Image and URL link (0030)', (
+    tester,
+  ) async {
     await openSheet(tester, 'tasko-web');
     await tester.tap(find.byTooltip('Proof'));
+    await tester.pumpAndSettle();
+    expect(find.text('PROOF TYPE'), findsOneWidget);
+    for (final t in ['File', 'Image', 'URL link']) {
+      expect(find.text(t), findsOneWidget);
+    }
+    await tester.tap(find.text('Image'));
     await tester.pump();
-    expect(find.text('Proof types come with phase 4'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 3));
+    expect(find.byIcon(Icons.check), findsOneWidget);
+    // Tapping it again clears it: no proof.
+    await tester.tap(find.text('Image'));
+    await tester.pump();
+    expect(find.byIcon(Icons.check), findsNothing);
   });
 
   testWidgets('from my tasks: pick where, then create there (0017)', (
@@ -140,7 +151,7 @@ void main() {
     await tester.tap(done());
     await tester.pumpAndSettle();
     expect(find.byTooltip('Assignee'), findsOneWidget);
-    expect(find.byTooltip('Repeat'), findsOneWidget, reason: 'a lead of tech');
+    expect(find.byTooltip('Repeat'), findsNothing, reason: 'hidden until F8');
 
     await tester.tap(find.byIcon(Icons.expand_more));
     await tester.pumpAndSettle();

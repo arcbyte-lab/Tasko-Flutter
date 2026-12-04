@@ -62,14 +62,16 @@ void main() {
       )
       .color;
 
-  testWidgets('a lead gets all three items; the ring stays pressed while '
-      'open; a tap outside closes it', (tester) async {
+  testWidgets('a lead gets New Project and New Task, no New Recurring Task '
+      'until F8; the ring stays pressed while open; a tap outside closes it', (
+    tester,
+  ) async {
     await pump(tester);
     expect(ringFill(tester), AppColors.dark.surfaceRaised);
     await openMenu(tester);
     expect(find.text('New Project'), findsOneWidget);
     expect(find.text('New Task'), findsOneWidget);
-    expect(find.text('New Recurring Task'), findsOneWidget);
+    expect(find.text('New Recurring Task'), findsNothing);
     expect(ringFill(tester), AppColors.dark.surfaceRaisedPressed);
 
     await tester.tapAt(const Offset(20, 600));
@@ -92,16 +94,6 @@ void main() {
     await tester.tap(find.text('New Task'));
     await tester.pumpAndSettle();
     expect(find.byType(CreateTaskForm), findsOneWidget);
-  });
-
-  testWidgets('New Recurring Task opens the sheet on a lead division, with '
-      'the repeat chip', (tester) async {
-    await pump(tester);
-    await openMenu(tester);
-    await tester.tap(find.text('New Recurring Task'));
-    await tester.pumpAndSettle();
-    expect(find.byType(CreateTaskForm), findsOneWidget);
-    expect(find.byTooltip('Repeat'), findsOneWidget);
   });
 
   testWidgets('New Project makes a project and adds its chip', (tester) async {

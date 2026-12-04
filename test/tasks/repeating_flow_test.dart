@@ -240,25 +240,27 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
-  testWidgets('a lead gets a repeat chip, which needs a due date', (
-    tester,
-  ) async {
-    final api = FakeTasksApi(today: now);
-    // with the viewer's role on it, as home has it
-    final tech = (await api.myTabs()).firstWhere((t) => t.name == 'tech');
-    await openFromButton(
-      tester,
-      (context) =>
-          showCreateTaskSheet(context, api: api, tab: tech, today: now),
-    );
-    await tester.enterText(find.byType(TextField).first, 'Backup check');
-    await tester.tap(find.byTooltip('Repeat'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'done'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('every week on'), findsOneWidget);
-    expect(find.text('a repeating task needs a due date'), findsOneWidget);
-    final done = find.widgetWithText(TextButton, 'Done');
-    expect(tester.widget<TextButton>(done).onPressed, isNull);
-  });
+  testWidgets(
+    'a lead gets a repeat chip, which needs a due date',
+    (tester) async {
+      final api = FakeTasksApi(today: now);
+      // with the viewer's role on it, as home has it
+      final tech = (await api.myTabs()).firstWhere((t) => t.name == 'tech');
+      await openFromButton(
+        tester,
+        (context) =>
+            showCreateTaskSheet(context, api: api, tab: tech, today: now),
+      );
+      await tester.enterText(find.byType(TextField).first, 'Backup check');
+      await tester.tap(find.byTooltip('Repeat'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'done'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('every week on'), findsOneWidget);
+      expect(find.text('a repeating task needs a due date'), findsOneWidget);
+      final done = find.widgetWithText(TextButton, 'Done');
+      expect(tester.widget<TextButton>(done).onPressed, isNull);
+    },
+    skip: true,
+  ); // ponytail: the repeat chip is hidden until F8 rewrites recurring (0024)
 }

@@ -61,7 +61,11 @@ class FixtureTasksApi implements TasksApi {
 
   /// [today] with its time: "hours ago" count back from it.
   final DateTime _now;
-  late final int _meId;
+  late int _meId;
+
+  /// Tests: act as another seed user on the same data, e.g. to review a task
+  /// someone else sent (0040).
+  void viewAs(String viewer) => _meId = idOf('users', viewer);
   final _tasks = <int, Task>{};
 
   /// Where each team task lives.
@@ -119,7 +123,6 @@ class FixtureTasksApi implements TasksApi {
     assigneeId: t['assignee'] as int?,
     creatorId: t['creator'] as int,
     proofRule: ProofKind.fromName(t['proofRule']),
-    reviewerId: t['reviewer'] as int?,
     parentId: t['parent'] as int?,
     code: t['code'] as String?,
     completedAt: _day(
@@ -339,10 +342,21 @@ class FixtureTasksApi implements TasksApi {
     required Priority priority,
     DateTime? dueDate,
     int? assigneeId,
+    ProofKind? proofRule,
     Repeat? repeat,
   }) async {
-    final id = ++_nextId;
     final personal = tab.kind == TabKind.private;
+    // The server's checks (v2-A15).
+    if (name.trim().isEmpty) {
+      throw const ApiException(400, 'name must be a non-empty string');
+    }
+    if (personal && (assigneeId != null || proofRule != null)) {
+      throw const ApiException(
+        400,
+        'A private task takes no assignee or proof',
+      );
+    }
+    final id = ++_nextId;
     final t = Task(
       id: id,
       name: name,
@@ -353,6 +367,7 @@ class FixtureTasksApi implements TasksApi {
       assigneeId: personal ? null : assigneeId,
       creatorId: _meId,
       personal: personal,
+      proofRule: personal ? null : proofRule,
       code: personal ? null : 'NEW-$id',
     );
     if (!personal) {
@@ -382,10 +397,10 @@ class FixtureTasksApi implements TasksApi {
       proof: _proofs[t.id]?.firstOrNull,
       proofs: [...?_proofs[t.id]],
       pendingExtension: _extensions[t.id],
-      canReview: isReviewer(t, _meId),
+      canReview: canDecideReview(t, tab, _meId),
       canArchive: t.creatorId == _meId,
       canRequestExtension:
-          !t.personal && t.assigneeId == _meId && !isReviewer(t, _meId),
+          !t.personal && t.assigneeId == _meId && !isReviewer(t, tab, _meId),
       readOnly: isReadOnly(tab),
     );
   }
@@ -418,8 +433,17 @@ class FixtureTasksApi implements TasksApi {
     Task task, {
     required bool approve,
     String? reason,
-  }) async =>
-      setStatus(task, approve ? TaskStatus.done : TaskStatus.inProgress);
+  }) async {
+    // The server's checks (0040): one of its reviewers, while in review.
+    final t = _tasks[task.id] ?? task;
+    if (!isReviewer(t, _tabOf(t), _meId)) {
+      throw const ApiException(403, 'Only a reviewer can decide this task');
+    }
+    if (t.status != TaskStatus.review) {
+      throw const ApiException(409, 'This task is not in review');
+    }
+    return setStatus(t, approve ? TaskStatus.done : TaskStatus.inProgress);
+  }
 
   @override
   Future<void> requestExtension(
@@ -753,9 +777,6 @@ class FixtureTasksApi implements TasksApi {
         parentId: t.parentId == null ? null : newIds[t.parentId],
         assigneeId: copy == CopyMode.assignees && kept.contains(t.assigneeId)
             ? t.assigneeId
-            : null,
-        reviewerId: copy == CopyMode.assignees && kept.contains(t.reviewerId)
-            ? t.reviewerId
             : null,
       );
     }

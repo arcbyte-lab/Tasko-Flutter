@@ -153,6 +153,7 @@ class HttpTasksApi implements TasksApi {
     required Priority priority,
     DateTime? dueDate,
     int? assigneeId,
+    ProofKind? proofRule,
     Repeat? repeat,
   }) async => _task(
     await _send('POST', '${_tabPath(tab)}/tasks', {
@@ -161,6 +162,7 @@ class HttpTasksApi implements TasksApi {
       'priority': priority.level,
       'dueDate': _date(dueDate),
       'assigneeId': ?assigneeId,
+      'proofRule': ?proofRule?.name,
       'repeat': ?_repeatJson(repeat),
     }),
   );
@@ -538,7 +540,6 @@ Task _task(dynamic j) => Task(
   assigneeId: j['assigneeId'] as int?,
   creatorId: j['creatorId'] as int?,
   proofRule: ProofKind.fromName(j['requiredProofType']),
-  reviewerId: j['reviewerId'] as int?,
   recurringTaskId: j['recurringTaskId'] as int?,
   personal: j['personal'] as bool,
   code: j['code'] as String?,

@@ -79,7 +79,6 @@ class Task {
     this.assigneeId,
     this.creatorId,
     this.proofRule,
-    this.reviewerId,
     this.personal = false,
     this.code,
     this.parentId,
@@ -109,10 +108,6 @@ class Task {
   /// Set means finishing sends the task to review (0004), with this kind of
   /// proof (0030).
   final ProofKind? proofRule;
-
-  /// The one person who approves or rejects it; set only when there is a
-  /// [proofRule] (0036).
-  final int? reviewerId;
   final bool personal;
 
   /// `tasks.code`, e.g. "TW-0042". Personal tasks have none.
@@ -144,7 +139,6 @@ class Task {
     Repeat? Function()? repeat,
     int? Function()? seriesId,
     ProofKind? Function()? proofRule,
-    int? Function()? reviewerId,
   }) => Task(
     id: id,
     name: name ?? this.name,
@@ -155,7 +149,6 @@ class Task {
     assigneeId: assigneeId != null ? assigneeId() : this.assigneeId,
     creatorId: creatorId ?? this.creatorId,
     proofRule: proofRule != null ? proofRule() : this.proofRule,
-    reviewerId: reviewerId != null ? reviewerId() : this.reviewerId,
     personal: personal,
     code: code,
     parentId: parentId,

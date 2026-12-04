@@ -13,7 +13,9 @@ class CreateTaskState {
     this.members = const [],
     this.assignee,
     this.repeat,
+    this.proofRule,
     this.submitting = false,
+    this.failed = false,
   });
 
   /// Where the task is created. Changeable from "my tasks" (decision 0017).
@@ -31,7 +33,15 @@ class CreateTaskState {
 
   /// Division leads only (arcbyte decision 0012).
   final Repeat? repeat;
+
+  /// What the assignee sends to finish it (0030); none on a private task.
+  /// A task with one is reviewed by its creator or its place's managers
+  /// (0040): there is no reviewer to pick.
+  final ProofKind? proofRule;
   final bool submitting;
+
+  /// The create was refused or didn't reach the server; the sheet stays.
+  final bool failed;
 
   /// A repeating task needs a due date: the rule steps from it.
   bool get missingDue => repeat != null && dueDate == null;
@@ -47,7 +57,9 @@ class CreateTaskState {
     List<Member>? members,
     Member? Function()? assignee,
     Repeat? Function()? repeat,
+    ProofKind? Function()? proofRule,
     bool? submitting,
+    bool? failed,
   }) => CreateTaskState(
     tab: tab ?? this.tab,
     name: name ?? this.name,
@@ -57,7 +69,9 @@ class CreateTaskState {
     members: members ?? this.members,
     assignee: assignee != null ? assignee() : this.assignee,
     repeat: repeat != null ? repeat() : this.repeat,
+    proofRule: proofRule != null ? proofRule() : this.proofRule,
     submitting: submitting ?? this.submitting,
+    failed: failed ?? this.failed,
   );
 }
 
@@ -76,19 +90,35 @@ class CreateTaskCubit extends Cubit<CreateTaskState> {
     final members = await _api.membersOf(tab);
     // Another tab may have been picked while these loaded.
     if (isClosed || this.tab != tab) return;
-    emit(state.copyWith(members: members, assignee: () => members.firstOrNull));
+    // Someone picked in the last tab stays if they're in this one too.
+    final kept = members
+        .where((m) => m.user.id == _carried?.user.id)
+        .firstOrNull;
+    _carried = null;
+    emit(
+      state.copyWith(
+        members: members,
+        assignee: () => kept ?? members.firstOrNull,
+      ),
+    );
   }
 
-  /// Moves the draft to [tab] (from "my tasks"). Assignee and repeat belong
-  /// to the old tab, so they go; a team tab loads its members again.
+  /// The assignee across a tab change, kept if they're in the new tab.
+  Member? _carried;
+
+  /// Moves the draft to [tab] (from "my tasks"). The assignee stays only if
+  /// they're in the new tab; repeat belongs to the old one, and a private
+  /// task takes no proof.
   Future<void> setTab(TaskTab tab) async {
     if (tab == this.tab) return;
+    _carried = state.assignee;
     emit(
       state.copyWith(
         tab: tab,
         members: const [],
         assignee: () => null,
         repeat: () => null,
+        proofRule: tab.kind == TabKind.private ? () => null : null,
       ),
     );
     await load();
@@ -100,22 +130,33 @@ class CreateTaskCubit extends Cubit<CreateTaskState> {
   void setDueDate(DateTime v) => emit(state.copyWith(dueDate: v));
   void setAssignee(Member v) => emit(state.copyWith(assignee: () => v));
 
+  /// Null needs no proof.
+  void setProofRule(ProofKind? v) => emit(state.copyWith(proofRule: () => v));
+
   /// Null stops it repeating.
   void setRepeat(Repeat? v) => emit(state.copyWith(repeat: () => v));
 
-  /// Null when the title is blank. A blank note is stored as null.
+  /// Null when the title is blank, or the create failed: then
+  /// [CreateTaskState.failed] is set and the sheet stays. A blank note is
+  /// stored as null.
   Future<Task?> submit() async {
     if (!state.canSubmit) return null;
-    emit(state.copyWith(submitting: true));
+    emit(state.copyWith(submitting: true, failed: false));
     final note = state.note.trim();
-    return _api.createTask(
-      tab,
-      name: state.name.trim(),
-      description: note.isEmpty ? null : note,
-      priority: state.priority,
-      dueDate: state.dueDate,
-      assigneeId: state.assignee?.user.id,
-      repeat: state.repeat,
-    );
+    try {
+      return await _api.createTask(
+        tab,
+        name: state.name.trim(),
+        description: note.isEmpty ? null : note,
+        priority: state.priority,
+        dueDate: state.dueDate,
+        assigneeId: isTeam ? state.assignee?.user.id : null,
+        proofRule: isTeam ? state.proofRule : null,
+        repeat: state.repeat,
+      );
+    } catch (_) {
+      emit(state.copyWith(submitting: false, failed: true));
+      return null;
+    }
   }
 }
