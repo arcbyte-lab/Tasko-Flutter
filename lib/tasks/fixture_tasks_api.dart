@@ -852,14 +852,145 @@ class FixtureTasksApi implements TasksApi {
 
   @override
   Future<({List<MediaFolder> projects, List<MediaFolder> divisions})>
-  mediaFolders() async =>
-      (projects: const <MediaFolder>[], divisions: const <MediaFolder>[]);
+  mediaFolders() async {
+    // A project's tasks, or a division's outside any project, as the server
+    // groups them (v2-A21); archived tasks are already out of _tasks.
+    MediaFolder folder(TaskTab tab, {String? division}) {
+      final files = [
+        for (final MapEntry(key: id, value: t) in _tasks.entries)
+          if (_inFolder(t, tab.kind, tab.id)) ..._filesOf(id),
+      ];
+      return MediaFolder(
+        kind: tab.kind,
+        id: tab.id,
+        name: tab.name,
+        division: division,
+        files: files.length,
+        lastUpdated: _newest(files),
+      );
+    }
 
-  @override
-  Future<List<TaskFolder>> taskFolders(MediaFolder folder) async => const [];
+    int byName(MediaFolder a, MediaFolder b) => a.name.compareTo(b.name) != 0
+        ? a.name.compareTo(b.name)
+        : a.id.compareTo(b.id);
+    final tabs = _allTabs();
+    return (
+      projects: [
+        for (final t in tabs.where((t) => t.kind == TabKind.project))
+          folder(
+            t,
+            division:
+                _list(
+                      'divisions',
+                    ).firstWhere((d) => d['id'] == t.divisionId)['name']
+                    as String,
+          ),
+      ]..sort(byName),
+      divisions: [
+        for (final t in tabs.where((t) => t.kind == TabKind.division))
+          folder(t),
+      ]..sort(byName),
+    );
+  }
 
+  /// One folder's tasks with files, newest file first.
   @override
-  Future<List<MediaFile>> mediaFiles(int taskId) async => const [];
+  Future<List<TaskFolder>> taskFolders(MediaFolder folder) async {
+    if (!_allTabs().any((t) => t.kind == folder.kind && t.id == folder.id)) {
+      throw const ApiException(403, 'Forbidden');
+    }
+    final rows = [
+      for (final MapEntry(key: id, value: t) in _tasks.entries)
+        if (_inFolder(t, folder.kind, folder.id) && _filesOf(id).isNotEmpty)
+          TaskFolder(
+            taskId: id,
+            code: t.code,
+            name: t.name,
+            files: _filesOf(id).length,
+            lastUpdated: _newest(_filesOf(id)),
+          ),
+    ];
+    return rows..sort(
+      (a, b) => b.lastUpdated!.compareTo(a.lastUpdated!) != 0
+          ? b.lastUpdated!.compareTo(a.lastUpdated!)
+          : b.taskId.compareTo(a.taskId),
+    );
+  }
+
+  /// As `GET /media/tasks/:id/files` (v2-A21): its attachments and proofs,
+  /// newest first; a link proof keeps its link as its url.
+  @override
+  Future<List<MediaFile>> mediaFiles(int taskId) async {
+    await task(taskId); // the server's 404 and 403
+    return _filesOf(taskId);
+  }
+
+  /// Whether team task [t] is in the folder [kind] [id]: its project's, or
+  /// its division's when it has no project.
+  bool _inFolder(Task t, TabKind kind, int id) {
+    final place = _place[t.id]!;
+    return kind == TabKind.project
+        ? place.project == id
+        : place.project == null && place.division == id;
+  }
+
+  static DateTime? _newest(List<MediaFile> files) => files
+      .map((f) => f.uploadedAt!)
+      .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+
+  static final _image = RegExp(
+    r'\.(png|jpe?g|gif|webp|heic|heif|bmp|svg)$',
+    caseSensitive: false,
+  );
+
+  List<MediaFile> _filesOf(int taskId) {
+    final files = <MediaFile>[
+      for (final a
+          in _json['attachments'] == null
+              ? const <Map<String, dynamic>>[]
+              : _list('attachments'))
+        if (a['task'] == taskId)
+          MediaFile(
+            id: 'attachment-${a['id']}',
+            name: a['name'] as String,
+            type: (a['mime'] as String?)?.startsWith('image/') ?? false
+                ? MediaType.image
+                : MediaType.document,
+            size: a['size'] as int?,
+            mime: a['mime'] as String?,
+            width: a['width'] as int?,
+            height: a['height'] as int?,
+            url: 'https://example.com/media/attachment-${a['id']}',
+            uploadedAt: _now.subtract(
+              Duration(hours: a['hoursAgo'] as int? ?? 0),
+            ),
+            uploader: _user(a['user'] as int),
+          ),
+      for (final (i, p) in (_proofs[taskId] ?? const <Proof>[]).indexed)
+        () {
+          final link = RegExp(
+            r'^https?://',
+            caseSensitive: false,
+          ).hasMatch(p.url);
+          return MediaFile(
+            id: 'proof-$taskId-$i',
+            name: link
+                ? Uri.parse(p.url).host
+                : p.fileName ?? p.url.split('/').last,
+            type: link
+                ? MediaType.link
+                : _image.hasMatch(p.url)
+                ? MediaType.image
+                : MediaType.document,
+            size: p.size,
+            url: link ? p.url : 'https://example.com/media/proof-$taskId-$i',
+            uploadedAt: p.createdAt,
+            uploader: p.author,
+          );
+        }(),
+    ];
+    return files..sort((a, b) => b.uploadedAt!.compareTo(a.uploadedAt!));
+  }
 
   // Projects F3 rebuilds these on the fixture.
   @override
