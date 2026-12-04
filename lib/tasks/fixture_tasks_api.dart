@@ -727,13 +727,69 @@ class FixtureTasksApi implements TasksApi {
     ].take(20).toList();
   }
 
-  // Not seeded yet: their features add variant cases (rule 9).
-  @override
-  Future<DiscussionList> discussions({String query = ''}) async =>
-      const DiscussionList([], 0);
+  /// How far the viewer has read each thread, by task id: the seeded
+  /// `reads` (v2-A19), then what [markDiscussionRead] marks.
+  late final _reads = <int, DateTime>{
+    for (final r in _json['reads'] == null ? const [] : _list('reads'))
+      if (r['user'] == _meId)
+        r['task'] as int: _now.subtract(
+          Duration(hours: r['hoursAgo'] as int? ?? 0),
+        ),
+  };
 
+  /// As `GET /discussions` (v2-A19, A20): the viewer's threads, newest last
+  /// comment first, cancelled projects kept and read-only, searched by name
+  /// or code, at most 100.
   @override
-  Future<void> markDiscussionRead(Task task) async {}
+  Future<DiscussionList> discussions({String query = ''}) async {
+    final q = query.trim().toLowerCase();
+    final tabs = _allTabs();
+    final rows = <Discussion>[];
+    for (final MapEntry(key: id, value: thread) in _comments.entries) {
+      final t = _tasks[id];
+      if (t == null || thread.isEmpty) continue;
+      final tab = tabs.where((x) => _holds(x, t)).firstOrNull;
+      if (tab == null) continue;
+      if (q.isNotEmpty &&
+          !t.name.toLowerCase().contains(q) &&
+          !(t.code?.toLowerCase().contains(q) ?? false)) {
+        continue;
+      }
+      final last = thread.last;
+      final read = _reads[id];
+      rows.add(
+        Discussion(
+          taskId: id,
+          code: t.code,
+          name: t.name,
+          tabName: tab.name,
+          lastAuthor: last.author,
+          lastBody: last.body,
+          lastAt: last.createdAt,
+          unread: thread
+              .where(
+                (c) =>
+                    c.author.id != _meId &&
+                    (read == null || c.createdAt.isAfter(read)),
+              )
+              .length,
+          readOnly: isReadOnly(tab),
+        ),
+      );
+    }
+    rows.sort((a, b) => b.lastAt.compareTo(a.lastAt));
+    final shown = rows.take(100).toList();
+    return DiscussionList(shown, shown.where((d) => d.unread > 0).length);
+  }
+
+  /// Everything in it up to now is read. The newest of now and the last
+  /// comment, as a fixture's comment can sit ahead of the clock.
+  @override
+  Future<void> markDiscussionRead(Task task) async {
+    final last = _comments[task.id]?.lastOrNull?.createdAt;
+    final now = DateTime.now();
+    _reads[task.id] = last != null && last.isAfter(now) ? last : now;
+  }
 
   /// A notification as `GET /notifications` sends it (v2-A8): the server's
   /// sentence for its type, and what it points at.

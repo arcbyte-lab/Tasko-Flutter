@@ -25,7 +25,15 @@ class DiscussionTab extends StatelessWidget {
     if (me == null) return const Center(child: CircularProgressIndicator());
     return BlocProvider(
       create: (_) => DiscussionListCubit(api)..load(),
-      child: BlocBuilder<DiscussionListCubit, DiscussionList?>(
+      // The nav bar's dot follows the list (owner, 2026-12-04). A search
+      // narrows the list, so only the full list sets it.
+      child: BlocConsumer<DiscussionListCubit, DiscussionList?>(
+        listenWhen: (_, list) => list != null,
+        listener: (context, list) {
+          if (context.read<DiscussionListCubit>().query.isEmpty) {
+            context.read<HomeCubit>().chatsChanged(list!.unread);
+          }
+        },
         builder: (context, list) => DiscussionListView(
           list: list,
           me: me,
