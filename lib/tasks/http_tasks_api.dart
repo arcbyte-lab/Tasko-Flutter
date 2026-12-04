@@ -176,6 +176,7 @@ class HttpTasksApi implements TasksApi {
       'dueDate': _date(task.dueDate),
       if (!task.personal) 'assigneeId': task.assigneeId,
       if (!task.personal) 'repeat': _repeatJson(task.repeat),
+      if (!task.personal) 'proofRule': task.proofRule?.name,
     }),
   );
 
@@ -183,15 +184,26 @@ class HttpTasksApi implements TasksApi {
   Future<TaskDetail> detail(Task task) async {
     final json = await _get('${_taskPath(task)}/detail');
     final proof = json['proof'];
-    Proof toProof(Map<String, dynamic> p) => Proof(
-      url: p['url'] as String,
-      author: _user(p['author']),
-      createdAt: _time(p['createdAt'])!,
-      kind: ProofKind.fromName(p['kind']) ?? ProofKind.link,
-      review:
-          ProofReview.values.asNameMap()[p['review']] ?? ProofReview.waiting,
-      note: p['note'] as String?,
-    );
+    // v2-A17: `review` is {state: pending | approved | declined, note, by}.
+    Proof toProof(Map<String, dynamic> p) {
+      final r = p['review'] as Map<String, dynamic>? ?? const {};
+      return Proof(
+        url: p['url'] as String,
+        author: _user(p['author']),
+        createdAt: _time(p['createdAt'])!,
+        kind: ProofKind.fromName(p['kind']) ?? ProofKind.link,
+        review: switch (r['state']) {
+          'approved' => ProofReview.approved,
+          'declined' => ProofReview.rejected,
+          _ => ProofReview.waiting,
+        },
+        note: r['note'] as String?,
+        reviewer: r['by'] == null ? null : _user(r['by']),
+        fileName: p['fileName'] as String?,
+        size: p['size'] as int?,
+      );
+    }
+
     return TaskDetail(
       tab: _tab(json['tab']),
       subtasks: [for (final t in json['subtasks']) _task(t)],
@@ -200,6 +212,7 @@ class HttpTasksApi implements TasksApi {
       proof: proof == null ? null : toProof(proof),
       proofs: [for (final p in json['proofs'] ?? const []) toProof(p)],
       pendingExtension: _time(json['pendingExtension']),
+      reviewers: [for (final u in json['reviewers'] ?? const []) _user(u)],
       canReview: json['canReview'] as bool,
       canArchive: json['canArchive'] as bool,
       canRequestExtension: json['canRequestExtension'] as bool,
@@ -210,9 +223,27 @@ class HttpTasksApi implements TasksApi {
   }
 
   @override
-  Future<Task> createSubtask(Task parent, String name) async => _task(
-    await _send('POST', '${_taskPath(parent)}/subtasks', {'name': name}),
+  Future<Task> createSubtask(
+    Task parent,
+    String name, {
+    int? assigneeId,
+  }) async => _task(
+    await _send('POST', '${_taskPath(parent)}/subtasks', {
+      'name': name,
+      'assigneeId': ?assigneeId,
+    }),
   );
+
+  @override
+  Future<Task> renameSubtask(Task parent, Task sub, String name) async => _task(
+    await _send('PATCH', '${_taskPath(parent)}/subtasks/${sub.id}', {
+      'name': name,
+    }),
+  );
+
+  @override
+  Future<void> deleteSubtask(Task parent, Task sub) =>
+      _send('DELETE', '${_taskPath(parent)}/subtasks/${sub.id}', null);
 
   @override
   Future<Comment> addComment(Task task, String body) async => _comment(

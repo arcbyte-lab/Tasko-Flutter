@@ -537,6 +537,95 @@ void main() {
       expect((await api().detail(_task)).proofs, isEmpty);
     },
   );
+
+  test("v2-A17: each review, the reviewers, and a file's name", () async {
+    reply = (_) => http.Response(
+      jsonEncode({
+        'tab': {'kind': 'project', 'id': 1, 'name': 'tasko-web'},
+        'subtasks': [],
+        'comments': [],
+        'assignee': null,
+        'proof': null,
+        'proofs': [
+          {
+            'url': 'https://b',
+            'kind': 'file',
+            'fileName': 'deck.pdf',
+            'size': 2048,
+            'author': {'id': 3, 'name': 'Budi'},
+            'createdAt': '2026-10-09T10:00:00Z',
+            'review': {
+              'state': 'pending',
+              'note': null,
+              'by': null,
+              'at': null,
+            },
+          },
+          {
+            'url': 'https://a',
+            'kind': 'link',
+            'fileName': null,
+            'size': null,
+            'author': {'id': 3, 'name': 'Budi'},
+            'createdAt': '2026-10-08T10:00:00Z',
+            'review': {
+              'state': 'declined',
+              'note': 'Private link',
+              'by': {'id': 2, 'name': 'Ana'},
+              'at': '2026-10-08T11:00:00Z',
+            },
+          },
+        ],
+        'reviewers': [
+          {'id': 2, 'name': 'Ana'},
+          {'id': 1, 'name': 'Mira'},
+        ],
+        'canReview': false,
+        'canArchive': false,
+        'canRequestExtension': false,
+      }),
+      200,
+    );
+    final d = await api().detail(_task);
+    expect(d.proofs.map((p) => p.review), [
+      ProofReview.waiting,
+      ProofReview.rejected,
+    ]);
+    expect(d.proofs.first.fileName, 'deck.pdf');
+    expect(d.proofs.first.size, 2048);
+    expect(d.proofs.last.note, 'Private link');
+    expect(d.proofs.last.reviewer?.name, 'Ana');
+    expect(d.reviewers.map((u) => u.name), ['Ana', 'Mira']);
+  });
+
+  test(
+    'sub-tasks: add with an assignee, rename, delete; edit sends the proof rule',
+    () async {
+      reply = (req) => req.method == 'DELETE'
+          ? http.Response('', 204)
+          : http.Response(jsonEncode(_row), 200);
+      final parent = _task;
+      const sub = Task(
+        id: 9,
+        name: 's',
+        status: TaskStatus.waiting,
+        parentId: 7,
+      );
+      await api().createSubtask(parent, 'Check', assigneeId: 4);
+      await api().renameSubtask(parent, sub, 'Check twice');
+      await api().deleteSubtask(parent, sub);
+      await api().updateTask(_task.copyWith(proofRule: () => ProofKind.image));
+      expect(sent.map((r) => '${r.method} ${r.url.path}'), [
+        'POST /tasks/7/subtasks',
+        'PATCH /tasks/7/subtasks/9',
+        'DELETE /tasks/7/subtasks/9',
+        'PATCH /tasks/7',
+      ]);
+      expect(jsonDecode(sent[0].body), {'name': 'Check', 'assigneeId': 4});
+      expect(jsonDecode(sent[1].body), {'name': 'Check twice'});
+      expect(jsonDecode(sent[3].body)['proofRule'], 'image');
+    },
+  );
 }
 
 const _task = Task(id: 7, name: 'x', status: TaskStatus.inProgress);

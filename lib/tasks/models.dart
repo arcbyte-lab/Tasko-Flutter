@@ -442,6 +442,9 @@ class Proof {
     this.kind = ProofKind.link,
     this.review = ProofReview.waiting,
     this.note,
+    this.reviewer,
+    this.fileName,
+    this.size,
   });
 
   /// The link, or a signed link to the uploaded file.
@@ -453,6 +456,25 @@ class Proof {
 
   /// The reviewer's reason when it was rejected.
   final String? note;
+
+  /// Who decided it; null while it waits.
+  final User? reviewer;
+
+  /// An uploaded file's name and size in bytes; null for a link.
+  final String? fileName;
+  final int? size;
+
+  Proof decided(ProofReview review, User reviewer, {String? note}) => Proof(
+    url: url,
+    author: author,
+    createdAt: createdAt,
+    kind: kind,
+    review: review,
+    note: note,
+    reviewer: reviewer,
+    fileName: fileName,
+    size: size,
+  );
 }
 
 /// What Task Detail shows beyond the row. The server decides the `can*`
@@ -467,6 +489,7 @@ class TaskDetail {
     this.proof,
     this.proofs = const [],
     this.pendingExtension,
+    this.reviewers = const [],
     this.canReview = false,
     this.canArchive = false,
     this.canRequestExtension = false,
@@ -493,6 +516,9 @@ class TaskDetail {
 
   /// The due date an assignee asked for and nobody has decided on yet.
   final DateTime? pendingExtension;
+
+  /// Who may approve or reject it (0040), by name: the reviewer chip.
+  final List<User> reviewers;
 
   /// The viewer is the project's person-in-charge or author, or the
   /// division's admin or supervisor.
