@@ -909,6 +909,109 @@
       "why": "a sub-task of an archived task: Duplicate skips it with its parent (0029)",
       "slug": "br-archived-sub",
       "code": "TECH-0034"
+    },
+    {
+      "id": 36,
+      "name": "Publish the changelog",
+      "description": "Post the 2.0 changelog on the blog and link it from the app.",
+      "division": 1,
+      "project": 1,
+      "creator": 2,
+      "assignee": 3,
+      "proofRule": "link",
+      "status": "review",
+      "priority": 3,
+      "dueInDays": 2,
+      "why": "F5: two submissions, the first declined with a note, the second under review; and a thread of comments",
+      "slug": "web-resubmitted",
+      "code": "TECH-0035"
+    },
+    {
+      "id": 37,
+      "name": "Translate the pricing page",
+      "division": 1,
+      "project": 1,
+      "creator": 2,
+      "assignee": 3,
+      "status": "in_progress",
+      "priority": 2,
+      "dueInDays": 1,
+      "why": "F5: Budi has asked for more time; the request waits on a reviewer (0018)",
+      "slug": "web-extension",
+      "code": "TECH-0036"
+    },
+    {
+      "id": 38,
+      "name": "Ship the settings page",
+      "division": 1,
+      "project": 1,
+      "creator": 1,
+      "assignee": 3,
+      "status": "in_progress",
+      "priority": 3,
+      "dueInDays": 8,
+      "why": "F5: a parent with a sub-task in every state, \"1 of 4\"; it can't go to done while one is open (0028)",
+      "slug": "web-parent",
+      "code": "TECH-0037"
+    },
+    {
+      "id": 39,
+      "name": "List the settings",
+      "division": 1,
+      "project": 1,
+      "creator": 1,
+      "parent": 38,
+      "assignee": 3,
+      "status": "waiting",
+      "priority": 2,
+      "why": "F5: a waiting sub-task with no proof: ticked straight to done",
+      "slug": "web-sub-waiting",
+      "code": "TECH-0038"
+    },
+    {
+      "id": 40,
+      "name": "Wire the save button",
+      "division": 1,
+      "project": 1,
+      "creator": 1,
+      "parent": 38,
+      "assignee": 3,
+      "proofRule": "link",
+      "status": "in_progress",
+      "priority": 2,
+      "why": "F5: a sub-task that needs a link proof: it can't be ticked, only submitted",
+      "slug": "web-sub-link",
+      "code": "TECH-0039"
+    },
+    {
+      "id": 41,
+      "name": "Screenshot the dark theme",
+      "division": 1,
+      "project": 1,
+      "creator": 1,
+      "parent": 38,
+      "assignee": 10,
+      "proofRule": "image",
+      "status": "review",
+      "priority": 2,
+      "why": "F5: a sub-task in review, assigned to someone else",
+      "slug": "web-sub-review",
+      "code": "TECH-0040"
+    },
+    {
+      "id": 42,
+      "name": "Name the settings route",
+      "division": 1,
+      "project": 1,
+      "creator": 1,
+      "parent": 38,
+      "assignee": 3,
+      "status": "done",
+      "priority": 2,
+      "completedDaysAgo": 1,
+      "why": "F5: a done sub-task, the \"1\" of \"1 of 4\"",
+      "slug": "web-sub-done",
+      "code": "TECH-0041"
     }
   ],
   "personalTasks": [
@@ -1131,6 +1234,77 @@
       "hoursAgo": 48,
       "why": "Ana has more than one page (v2-B11)",
       "slug": "n-ana-12"
+    }
+  ],
+  "proofs": [
+    {
+      "id": 1,
+      "task": 36,
+      "user": 3,
+      "hoursAgo": 50,
+      "why": "F5: the first submission, declined by Ana",
+      "slug": "pf-declined"
+    },
+    {
+      "id": 2,
+      "task": 36,
+      "user": 3,
+      "hoursAgo": 2,
+      "why": "F5: the second submission, under review",
+      "slug": "pf-pending"
+    }
+  ],
+  "reviews": [
+    {
+      "id": 1,
+      "task": 36,
+      "reviewer": 2,
+      "decision": "rejected",
+      "reason": "The link is private. Share it with the team and send it again.",
+      "hoursAgo": 48,
+      "why": "F5: the decline and its note, shown under the first submission",
+      "slug": "rv-declined"
+    }
+  ],
+  "extensionRequests": [
+    {
+      "id": 1,
+      "task": 37,
+      "requester": 3,
+      "dueInDays": 4,
+      "reason": "Waiting on the final prices from sales.",
+      "hoursAgo": 5,
+      "why": "F5: a pending request; the detail shows the date asked for",
+      "slug": "ext-pending"
+    }
+  ],
+  "comments": [
+    {
+      "id": 1,
+      "task": 36,
+      "user": 2,
+      "body": "Can you add the migration notes too?",
+      "hoursAgo": 52,
+      "why": "F5: the task's thread, oldest first",
+      "slug": "cm-1"
+    },
+    {
+      "id": 2,
+      "task": 36,
+      "user": 3,
+      "body": "Added them under Breaking changes.",
+      "hoursAgo": 51,
+      "why": "F5: a reply from the assignee",
+      "slug": "cm-2"
+    },
+    {
+      "id": 3,
+      "task": 36,
+      "user": 1,
+      "body": "Looks good from my side.",
+      "hoursAgo": 1,
+      "why": "F5: a third voice, the owner, today",
+      "slug": "cm-3"
     }
   ]
 }
