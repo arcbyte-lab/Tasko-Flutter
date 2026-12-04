@@ -122,9 +122,10 @@ class _FoldersPageState extends State<_FoldersPage> {
           (f) => f.name,
         );
         return _List(
-          summary:
-              '${folders.length} ${_divisions ? 'DIVISION' : 'PROJECT'} '
-              'FOLDERS',
+          summary: _count(
+            folders.length,
+            '${_divisions ? 'DIVISION' : 'PROJECT'} FOLDER',
+          ).toUpperCase(),
           empty: _query.isEmpty
               ? 'No ${_divisions ? 'division' : 'project'} folders yet'
               : 'No folder matches "$_query"',
@@ -177,7 +178,7 @@ class _TaskFoldersPageState extends State<_TaskFoldersPage> {
       builder: (all) {
         final tasks = _matching(all, _query, (t) => '${t.code} ${t.name}');
         return _List(
-          summary: '${tasks.length} TASK FOLDERS',
+          summary: _count(tasks.length, 'TASK FOLDER').toUpperCase(),
           empty: _query.isEmpty
               ? 'No task folders yet'
               : 'No task matches "$_query"',
@@ -253,10 +254,14 @@ class _FilesPageState extends State<_FilesPage> {
         // The viewer swipes through this chip's images (0026).
         final images = imagesIn(files);
         return _List(
-          summary: '${files.length} FILES',
-          empty: _query.isEmpty
-              ? 'No files here yet'
-              : 'No file matches "$_query"',
+          summary: _count(files.length, 'FILE').toUpperCase(),
+          empty: _query.isNotEmpty
+              ? 'No file matches "$_query"'
+              : const [
+                  'No files here yet',
+                  'No images here',
+                  'No documents here',
+                ][_chip],
           grid: true,
           children: [
             for (final f in files)
