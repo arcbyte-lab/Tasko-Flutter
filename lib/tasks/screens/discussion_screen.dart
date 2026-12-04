@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../widgets/back_pill.dart';
+import '../../widgets/loading.dart';
 import '../../core/theme/app_colors.dart';
 import '../discussion_cubit.dart';
 import '../home_cubit.dart';
@@ -27,15 +28,18 @@ class DiscussionTab extends StatelessWidget {
       create: (_) => DiscussionListCubit(api)..load(),
       // The nav bar's dot follows the list (owner, 2026-12-04). A search
       // narrows the list, so only the full list sets it.
-      child: BlocConsumer<DiscussionListCubit, DiscussionList?>(
-        listenWhen: (_, list) => list != null,
-        listener: (context, list) {
+      child: BlocConsumer<DiscussionListCubit, DiscussionListState>(
+        listenWhen: (_, s) => s.list != null,
+        listener: (context, s) {
           if (context.read<DiscussionListCubit>().query.isEmpty) {
-            context.read<HomeCubit>().chatsChanged(list!.unread);
+            context.read<HomeCubit>().chatsChanged(s.list!.unread);
           }
         },
-        builder: (context, list) => DiscussionListView(
-          list: list,
+        builder: (context, s) => DiscussionListView(
+          list: s.list,
+          failed: s.failed,
+          query: context.read<DiscussionListCubit>().query,
+          onRetry: context.read<DiscussionListCubit>().retry,
           me: me,
           now: DateTime.now(),
           onSearch: context.read<DiscussionListCubit>().load,
@@ -67,10 +71,20 @@ class DiscussionListView extends StatelessWidget {
     required this.now,
     required this.onSearch,
     required this.onOpen,
+    this.failed = false,
+    this.query = '',
+    this.onRetry,
   });
 
   /// Null while loading.
   final DiscussionList? list;
+
+  /// The load failed: Retry, in place of the list.
+  final bool failed;
+
+  /// The search in force, for "no match".
+  final String query;
+  final VoidCallback? onRetry;
   final User me;
   final DateTime now;
   final ValueChanged<String> onSearch;
@@ -124,10 +138,21 @@ class DiscussionListView extends StatelessWidget {
             ),
             Expanded(
               child: switch (l) {
+                null when failed => Align(
+                  alignment: Alignment.topCenter,
+                  child: RetryBanner(
+                    message: "Couldn't load Discussion",
+                    onRetry: onRetry ?? () {},
+                  ),
+                ),
                 null => const Center(child: CircularProgressIndicator()),
-                DiscussionList(discussions: []) => Center(
+                DiscussionList(discussions: []) => Padding(
+                  padding: const EdgeInsets.fromLTRB(15, 24, 15, 0),
                   child: Text(
-                    'no discussions yet',
+                    query.trim().isEmpty
+                        ? "No discussions yet. A task's comments show here."
+                        : 'No discussions match “${query.trim()}”.',
+                    textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 15, color: c.textMuted),
                   ),
                 ),
@@ -272,8 +297,10 @@ Future<void> openConversation(
             task: task,
             place: place,
             state: state,
-            now: DateTime.now(),
+            // Day pills only need the day: the app's today, as Home uses.
+            now: today,
             onSend: cubit.send,
+            onRetry: cubit.load,
             onOpenTask: () => openTaskDetail(
               context,
               api: api,
@@ -301,6 +328,7 @@ class ConversationView extends StatefulWidget {
     required this.now,
     required this.onSend,
     required this.onOpenTask,
+    this.onRetry,
   });
 
   final Task task;
@@ -310,6 +338,7 @@ class ConversationView extends StatefulWidget {
   final Future<void> Function(String text) onSend;
 
   final VoidCallback onOpenTask;
+  final VoidCallback? onRetry;
 
   @override
   State<ConversationView> createState() => _ConversationViewState();
@@ -430,7 +459,15 @@ class _ConversationViewState extends State<ConversationView> {
               ),
             ),
             Expanded(
-              child: widget.state.loading
+              child: widget.state.failed
+                  ? Align(
+                      alignment: Alignment.topCenter,
+                      child: RetryBanner(
+                        message: "Couldn't load this discussion",
+                        onRetry: widget.onRetry ?? () {},
+                      ),
+                    )
+                  : widget.state.loading
                   ? const Center(child: CircularProgressIndicator())
                   // Newest at the bottom, where the field is.
                   : ListView.separated(
@@ -441,53 +478,65 @@ class _ConversationViewState extends State<ConversationView> {
                       itemBuilder: (_, i) => items[items.length - 1 - i],
                     ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(15, 0, 15, 12),
-              child: Container(
-                // Text only, no attach button (decision 0035).
-                padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
-                decoration: BoxDecoration(
-                  color: c.surfaceRaised,
-                  borderRadius: BorderRadius.circular(24),
+            if (widget.state.readOnly)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(15, 0, 15, 16),
+                child: Text(
+                  'This project is cancelled. Its discussions can be read, '
+                  'not answered.',
+                  key: const Key('read-only-note'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: c.textSubtle),
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _field,
-                        minLines: 1,
-                        maxLines: 4,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => _send(),
-                        style: TextStyle(fontSize: 15, color: c.textStrong),
-                        decoration: InputDecoration(
-                          isDense: true,
-                          border: InputBorder.none,
-                          hintText: 'Write a comment…',
-                          hintStyle: TextStyle(color: c.textSubtle),
+              )
+            else if (!widget.state.loading && !widget.state.failed)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(15, 0, 15, 12),
+                child: Container(
+                  // Text only, no attach button (decision 0035).
+                  padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
+                  decoration: BoxDecoration(
+                    color: c.surfaceRaised,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _field,
+                          minLines: 1,
+                          maxLines: 4,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: (_) => _send(),
+                          style: TextStyle(fontSize: 15, color: c.textStrong),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            border: InputBorder.none,
+                            hintText: 'Write a comment…',
+                            hintStyle: TextStyle(color: c.textSubtle),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      onPressed: _send,
-                      tooltip: 'Send',
-                      style: IconButton.styleFrom(
-                        backgroundColor: c.actionPrimary,
-                        fixedSize: const Size(36, 36),
-                        minimumSize: const Size(36, 36),
-                        padding: EdgeInsets.zero,
+                      const SizedBox(width: 8),
+                      IconButton(
+                        onPressed: _send,
+                        tooltip: 'Send',
+                        style: IconButton.styleFrom(
+                          backgroundColor: c.actionPrimary,
+                          fixedSize: const Size(36, 36),
+                          minimumSize: const Size(36, 36),
+                          padding: EdgeInsets.zero,
+                        ),
+                        icon: Icon(
+                          Icons.send_outlined,
+                          size: 20,
+                          color: c.textOnColor,
+                        ),
                       ),
-                      icon: Icon(
-                        Icons.send_outlined,
-                        size: 20,
-                        color: c.textOnColor,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

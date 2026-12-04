@@ -29,6 +29,9 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final user = context.select((HomeCubit c) => c.state.user);
     final tabs = context.select((HomeCubit c) => c.state.tabs);
+    final unreadChats = context.select(
+      (HomeCubit c) => c.state.chatsUnread > 0,
+    );
     return Scaffold(
       body: switch (_tab) {
         NavTab.home => const HomePanel(),
@@ -45,6 +48,7 @@ class _AppShellState extends State<AppShell> {
       bottomNavigationBar: NavBar(
         active: _tab,
         initial: user?.name.characters.firstOrNull?.toUpperCase() ?? '',
+        unreadChats: unreadChats,
         onSelect: (tab) => setState(() => _tab = tab),
       ),
     );

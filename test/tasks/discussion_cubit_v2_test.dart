@@ -91,10 +91,10 @@ void main() {
   test('the list cubit searches and keeps the search', () async {
     final c = DiscussionListCubit(api);
     await c.load();
-    expect(c.state!.discussions, hasLength(6));
+    expect(c.state.list!.discussions, hasLength(6));
     expect(c.query, isEmpty);
     await c.load('sign-up');
-    expect(c.state!.discussions, hasLength(1));
+    expect(c.state.list!.discussions, hasLength(1));
     await c.load();
     expect(c.query, 'sign-up', reason: 'a reload keeps the search');
   });

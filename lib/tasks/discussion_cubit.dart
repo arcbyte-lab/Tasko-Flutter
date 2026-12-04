@@ -3,10 +3,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'models.dart';
 import 'tasks_api.dart';
 
+/// The list, null while loading; [failed] when the last load failed.
+typedef DiscussionListState = ({DiscussionList? list, bool failed});
+
 /// The Discussion list (hifi H13): tasks with comments, newest first,
 /// searched by task name or code.
-class DiscussionListCubit extends Cubit<DiscussionList?> {
-  DiscussionListCubit(this._api) : super(null);
+class DiscussionListCubit extends Cubit<DiscussionListState> {
+  DiscussionListCubit(this._api) : super((list: null, failed: false));
 
   final TasksApi _api;
   String _query = '';
@@ -14,9 +17,19 @@ class DiscussionListCubit extends Cubit<DiscussionList?> {
   /// The search in force; empty for the full list.
   String get query => _query;
 
+  /// A failed reload keeps what is on screen.
   Future<void> load([String? query]) async {
     _query = query ?? _query;
-    emit(await _api.discussions(query: _query));
+    try {
+      emit((list: await _api.discussions(query: _query), failed: false));
+    } catch (_) {
+      if (state.list == null) emit((list: null, failed: true));
+    }
+  }
+
+  Future<void> retry() {
+    emit((list: null, failed: false));
+    return load();
   }
 }
 
@@ -26,6 +39,7 @@ class ConversationState {
     this.me,
     this.loading = true,
     this.readOnly = false,
+    this.failed = false,
   });
 
   final List<Comment> comments;
@@ -34,6 +48,9 @@ class ConversationState {
 
   /// Its project is cancelled (0029): no composer.
   final bool readOnly;
+
+  /// The load failed: the page offers Retry.
+  final bool failed;
 }
 
 /// One conversation: a task's comments. Opening it marks it read.
@@ -44,8 +61,15 @@ class ConversationCubit extends Cubit<ConversationState> {
   final Task task;
 
   Future<void> load() async {
-    final me = await _api.me();
-    final detail = await _api.detail(task);
+    if (state.failed) emit(const ConversationState());
+    final User me;
+    final TaskDetail detail;
+    try {
+      me = await _api.me();
+      detail = await _api.detail(task);
+    } catch (_) {
+      return emit(const ConversationState(loading: false, failed: true));
+    }
     emit(
       ConversationState(
         comments: detail.comments,
