@@ -14,9 +14,14 @@ class NavBar extends StatelessWidget {
     required this.active,
     required this.initial,
     required this.onSelect,
+    this.unreadChats = false,
   });
 
   final NavTab active;
+
+  /// A dot on the Discussion icon while a thread has something unread
+  /// (owner, 2026-12-04).
+  final bool unreadChats;
 
   /// The viewer's initial, on the avatar.
   final String initial;
@@ -46,10 +51,18 @@ class NavBar extends StatelessWidget {
               dimension: 39,
               child: Center(
                 child: icon != null
-                    ? Icon(
-                        icon,
-                        size: 24,
-                        color: on ? c.actionPrimary : c.iconDefault,
+                    ? Badge(
+                        key: tab == NavTab.discussion
+                            ? const Key('nav-unread-dot')
+                            : null,
+                        isLabelVisible: tab == NavTab.discussion && unreadChats,
+                        smallSize: 8,
+                        backgroundColor: c.actionDanger,
+                        child: Icon(
+                          icon,
+                          size: 24,
+                          color: on ? c.actionPrimary : c.iconDefault,
+                        ),
                       )
                     : _Avatar(initial, on: on),
               ),

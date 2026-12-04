@@ -43,12 +43,17 @@ class CommentRow extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text(
-                    mine ? 'You' : comment.author.name,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: c.textDefault,
+                  // A long name ("Rangga Aditya…") is cut, not the row.
+                  Flexible(
+                    child: Text(
+                      mine ? 'You' : comment.author.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: c.textDefault,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),

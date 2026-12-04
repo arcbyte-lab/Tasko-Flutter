@@ -1079,7 +1079,8 @@ class FakeTasksApi implements TasksApi {
     sub(login, 'Store return URL');
     sub(login, 'Add redirect test');
 
-    final now = DateTime.now();
+    // Mid-morning of the fake's today, so the app's own today agrees.
+    final now = _today.add(const Duration(hours: 10));
     var n = 0;
     void note(String text, Duration ago, {User? actor, bool read = false}) =>
         _notifications.add(
