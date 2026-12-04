@@ -60,7 +60,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Divisions'));
     await tester.pumpAndSettle();
-    expect(find.text('1 DIVISION FOLDERS'), findsOneWidget);
+    expect(find.text('1 DIVISION FOLDER'), findsOneWidget);
     expect(find.text('Tasko Web'), findsNothing);
 
     await tester.tap(find.text('Projects'));
@@ -118,7 +118,7 @@ void main() {
 
     await tester.tap(find.text('Documents'));
     await tester.pumpAndSettle();
-    expect(find.text('1 FILES'), findsOneWidget);
+    expect(find.text('1 FILE'), findsOneWidget);
     expect(find.text('Spec notification types.pdf'), findsOneWidget);
 
     await tester.tap(find.text('TASKO WEB'));
