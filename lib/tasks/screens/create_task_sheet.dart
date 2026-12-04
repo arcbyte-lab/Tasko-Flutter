@@ -178,10 +178,16 @@ class CreateTaskForm extends StatelessWidget {
       String tooltip,
       VoidCallback? onTap, {
       bool set = false,
-    }) => IconButton(
-      tooltip: tooltip,
-      onPressed: onTap,
-      icon: Icon(i, size: 22, color: set ? c.actionPrimary : c.iconDefault),
+    }) => Padding(
+      // Frame `create-task ! icons-row`: 24-px icons, 16 apart.
+      padding: const EdgeInsets.only(right: 16),
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onTap,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 24, height: 40),
+        icon: Icon(i, size: 24, color: set ? c.actionPrimary : c.iconDefault),
+      ),
     );
 
     return Padding(
@@ -206,7 +212,7 @@ class CreateTaskForm extends StatelessWidget {
                       place,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13, color: c.actionPrimary),
+                      style: TextStyle(fontSize: 12, color: c.actionPrimary),
                     ),
                   ),
                   if (onTab != null)
@@ -226,7 +232,7 @@ class CreateTaskForm extends StatelessWidget {
               textInputAction: TextInputAction.next,
               style: TextStyle(
                 fontSize: 20,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w600,
                 color: c.textStrong,
               ),
               decoration: InputDecoration.collapsed(
@@ -242,7 +248,7 @@ class CreateTaskForm extends StatelessWidget {
               style: TextStyle(fontSize: 15, color: c.textDefault),
               decoration: InputDecoration.collapsed(
                 hintText: 'Add note',
-                hintStyle: TextStyle(color: c.textMuted),
+                hintStyle: TextStyle(color: c.textSubtle),
               ),
             ),
             const SizedBox(height: 12),
