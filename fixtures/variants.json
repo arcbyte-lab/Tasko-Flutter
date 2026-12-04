@@ -1303,8 +1303,122 @@
       "user": 1,
       "body": "Looks good from my side.",
       "hoursAgo": 1,
-      "why": "F5: a third voice, the owner, today",
+      "why": "F5: a third voice, the owner, today; F6: Mira's own last word, \"You: …\"",
       "slug": "cm-3"
+    },
+    {
+      "id": 4,
+      "task": 18,
+      "user": 2,
+      "body": "The design review moved to 3pm.",
+      "hoursAgo": 26,
+      "why": "F6: unread for Mira, from yesterday",
+      "slug": "cm-today-1"
+    },
+    {
+      "id": 5,
+      "task": 18,
+      "user": 2,
+      "body": "Can you bring the new navbar mock?",
+      "hoursAgo": 3,
+      "why": "F6: unread for Mira; two unread in one thread",
+      "slug": "cm-today-2"
+    },
+    {
+      "id": 6,
+      "task": 15,
+      "user": 3,
+      "body": "The link points at the old domain.",
+      "hoursAgo": 80,
+      "why": "F6: a thread over several days, its first day",
+      "slug": "cm-overdue-1"
+    },
+    {
+      "id": 7,
+      "task": 15,
+      "user": 1,
+      "body": "I'll fix it after the release.",
+      "hoursAgo": 79,
+      "why": "F6: Mira's reply, the same day",
+      "slug": "cm-overdue-2"
+    },
+    {
+      "id": 8,
+      "task": 15,
+      "user": 2,
+      "body": "Any news? Sign-ups dropped this week.",
+      "hoursAgo": 5,
+      "why": "F6: a later day, unread for Mira",
+      "slug": "cm-overdue-3"
+    },
+    {
+      "id": 9,
+      "task": 8,
+      "user": 10,
+      "body": "I mapped every event in the onboarding funnel to the marketing names, except the three that fire twice on Android; those need a decision from the analytics owner before we can rename them, so I left them as they are and wrote them up in the doc.",
+      "hoursAgo": 30,
+      "why": "F6: a long name and a long last comment, read",
+      "slug": "cm-long"
+    },
+    {
+      "id": 10,
+      "task": 12,
+      "user": 4,
+      "body": "The certificate expires on the 20th.",
+      "hoursAgo": 48,
+      "why": "F6: a division task's thread, read",
+      "slug": "cm-division"
+    },
+    {
+      "id": 11,
+      "task": 11,
+      "user": 2,
+      "body": "Stopping this: the CMS is being retired.",
+      "hoursAgo": 120,
+      "why": "F6: the cancelled project's thread, kept and read-only (0029)",
+      "slug": "cm-cancelled"
+    }
+  ],
+  "reads": [
+    {
+      "id": 1,
+      "user": 1,
+      "task": 36,
+      "hoursAgo": 0,
+      "why": "F6: Mira has read her own thread",
+      "slug": "rd-resubmitted"
+    },
+    {
+      "id": 2,
+      "user": 1,
+      "task": 15,
+      "hoursAgo": 70,
+      "why": "F6: read up to her reply; Ana's later comment is unread",
+      "slug": "rd-overdue"
+    },
+    {
+      "id": 3,
+      "user": 1,
+      "task": 8,
+      "hoursAgo": 20,
+      "why": "F6: read",
+      "slug": "rd-long"
+    },
+    {
+      "id": 4,
+      "user": 1,
+      "task": 12,
+      "hoursAgo": 40,
+      "why": "F6: read",
+      "slug": "rd-division"
+    },
+    {
+      "id": 5,
+      "user": 1,
+      "task": 11,
+      "hoursAgo": 100,
+      "why": "F6: read",
+      "slug": "rd-cancelled"
     }
   ]
 }
