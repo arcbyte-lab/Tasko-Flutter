@@ -1420,5 +1420,111 @@
       "why": "F6: read",
       "slug": "rd-cancelled"
     }
+  ],
+  "attachments": [
+    {
+      "id": 1,
+      "task": 2,
+      "user": 1,
+      "name": "Screenshot 2026-10-06 at 11.51.39.png",
+      "sample": "sample-landscape.png",
+      "mime": "image/png",
+      "size": 8500,
+      "width": 1280,
+      "height": 720,
+      "hoursAgo": 26,
+      "why": "F7: the newest of a task's two images and a document: the viewer's \"1 / 2\"",
+      "slug": "at-nav-shot"
+    },
+    {
+      "id": 2,
+      "task": 2,
+      "user": 2,
+      "name": "navbar-mobile.png",
+      "sample": "sample-portrait.png",
+      "mime": "image/png",
+      "size": 142000,
+      "width": 720,
+      "height": 1280,
+      "hoursAgo": 30,
+      "why": "F7: the second image, portrait, by someone else",
+      "slug": "at-nav-mobile"
+    },
+    {
+      "id": 3,
+      "task": 2,
+      "user": 2,
+      "name": "Navbar spec.pdf",
+      "sample": "sample.pdf",
+      "mime": "application/pdf",
+      "size": 210000,
+      "hoursAgo": 50,
+      "why": "F7: a document beside the images: Documents narrows to it; no dimensions",
+      "slug": "at-nav-spec"
+    },
+    {
+      "id": 4,
+      "task": 18,
+      "user": 10,
+      "name": "Onboarding analytics events mapped to the marketing team naming scheme, final version for the quarterly review.csv",
+      "sample": "sample.csv",
+      "mime": "text/csv",
+      "size": 18000,
+      "hoursAgo": 6,
+      "why": "F7: a spreadsheet with a long name",
+      "slug": "at-long-name"
+    },
+    {
+      "id": 5,
+      "task": 9,
+      "user": 2,
+      "name": "api-contract-draft.pdf",
+      "sample": "sample.pdf",
+      "mime": "application/pdf",
+      "size": 96000,
+      "hoursAgo": 72,
+      "why": "F7: a second project's folder",
+      "slug": "at-app"
+    },
+    {
+      "id": 6,
+      "task": 12,
+      "user": 4,
+      "name": "ssl-expiry.png",
+      "sample": "sample-landscape.png",
+      "mime": "image/png",
+      "size": 24000,
+      "width": 1280,
+      "height": 720,
+      "hoursAgo": 48,
+      "why": "F7: a division's own task: the Divisions tab",
+      "slug": "at-division"
+    },
+    {
+      "id": 7,
+      "task": 10,
+      "user": 1,
+      "name": "old-blog-archive.png",
+      "sample": "sample-portrait.png",
+      "mime": "image/png",
+      "size": 51000,
+      "width": 720,
+      "height": 1280,
+      "hoursAgo": 600,
+      "why": "F7: a completed project's folder, the oldest",
+      "slug": "at-old-site"
+    },
+    {
+      "id": 8,
+      "task": 11,
+      "user": 2,
+      "name": "cms-users-export.csv",
+      "sample": "sample.csv",
+      "mime": "text/csv",
+      "size": 4000,
+      "hoursAgo": 140,
+      "why": "F7: the cancelled project's folder, kept in Media (0029)",
+      "slug": "at-cancelled"
+    }
   ]
 }
