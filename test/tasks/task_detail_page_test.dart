@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tasko/core/theme/app_theme.dart';
 import 'package:tasko/tasks/models.dart';
 import 'package:tasko/tasks/screens/task_detail_page.dart';
+import 'package:tasko/tasks/screens/task_edit_parts.dart';
 import 'package:tasko/tasks/task_detail_cubit.dart';
 import 'package:tasko/tasks/task_rules.dart';
 
@@ -104,6 +105,16 @@ void main() {
           onSubmitProof: () {},
           onApprove: () {},
           onReject: () {},
+          edit: EditCallbacks(
+            onName: (_) {},
+            onNote: (_) {},
+            onPriority: (_) {},
+            onDueDate: (_) {},
+            onAssignee: (_) {},
+            onProofRule: (_) {},
+            onCancel: () {},
+            onSave: () {},
+          ),
         ),
       ),
     );
