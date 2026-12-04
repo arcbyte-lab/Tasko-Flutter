@@ -48,7 +48,7 @@ class _CreateRingState extends State<CreateRing> {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Row(
               children: [
-                Icon(a.icon, size: 22, color: c.iconDefault),
+                Icon(a.icon, size: 24, color: c.iconDefault),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(

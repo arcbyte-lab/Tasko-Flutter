@@ -109,13 +109,16 @@ void main() {
     for (final t in ['File', 'Image', 'URL link']) {
       expect(find.text(t), findsOneWidget);
     }
+    ProofKind? chosen() => tester
+        .widget<RadioGroup<ProofKind>>(find.byType(RadioGroup<ProofKind>))
+        .groupValue;
     await tester.tap(find.text('Image'));
     await tester.pump();
-    expect(find.byIcon(Icons.check), findsOneWidget);
+    expect(chosen(), ProofKind.image);
     // Tapping it again clears it: no proof.
     await tester.tap(find.text('Image'));
     await tester.pump();
-    expect(find.byIcon(Icons.check), findsNothing);
+    expect(chosen(), isNull);
   });
 
   testWidgets('from my tasks: pick where, then create there (0017)', (

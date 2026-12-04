@@ -73,14 +73,22 @@ class PickerFrame extends StatelessWidget {
                   onPressed: () => Navigator.pop(context),
                   child: Text(
                     'Cancel',
-                    style: TextStyle(fontSize: 15, color: c.textDefault),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: c.textMuted,
+                    ),
                   ),
                 ),
                 TextButton(
                   onPressed: onDone,
                   child: Text(
                     'Done',
-                    style: TextStyle(fontSize: 15, color: c.actionPrimary),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: c.actionPrimary,
+                    ),
                   ),
                 ),
               ],
@@ -164,10 +172,13 @@ class PriorityBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final fill = switch (priority) {
-      Priority.low => c.actionPrimary,
-      Priority.medium => c.tintAmberText,
-      Priority.high || Priority.urgent => c.tintRedText,
+    // Frame `priority-bars ! …`: lit bars in the level's tint text, the
+    // rest in its tint border.
+    final (fill, unlit) = switch (priority) {
+      Priority.low => (c.tintBlueText, c.tintBlueBorder),
+      Priority.medium => (c.tintAmberText, c.tintAmberBorder),
+      Priority.high => (c.tintRedText, c.tintRedBorder),
+      Priority.urgent => (c.tintRoseText, c.tintRoseBorder),
     };
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -176,10 +187,10 @@ class PriorityBars extends StatelessWidget {
         for (var i = 0; i < 4; i++)
           Container(
             width: 3,
-            height: 6.0 + i * 3,
+            height: 4.0 + i * 3,
             margin: const EdgeInsets.only(right: 2),
             decoration: BoxDecoration(
-              color: i <= priority.index ? fill : c.textFaint,
+              color: i <= priority.index ? fill : unlit,
               borderRadius: BorderRadius.circular(1),
             ),
           ),
@@ -213,13 +224,8 @@ class _PriorityPickerState extends State<PriorityPicker> {
           for (final p in Priority.values)
             InkWell(
               onTap: () => setState(() => _value = p),
-              child: Container(
-                height: 46,
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(color: _c(context).borderDefault),
-                  ),
-                ),
+              child: SizedBox(
+                height: 47,
                 child: Row(
                   children: [
                     PriorityBars(p),
@@ -242,8 +248,10 @@ class _PriorityPickerState extends State<PriorityPicker> {
 }
 
 /// PROOF TYPE (frame `… ! paperclip-clicked ! proof-type-sheet`, 0030):
-/// File, Image or URL link; tapping the chosen one again clears it, so the
-/// task needs no proof. Resolves to a record, so "none" differs from Cancel.
+/// File, Image or URL link, each with a radio; tapping the chosen one again
+/// clears it, so the
+/// task needs no proof. Resolves to a record, so "none" differs from
+/// Cancel.
 class ProofPicker extends StatefulWidget {
   const ProofPicker({super.key, required this.initial});
 
@@ -266,37 +274,33 @@ class _ProofPickerState extends State<ProofPicker> {
   Widget build(BuildContext context) => PickerFrame(
     label: 'PROOF TYPE',
     onDone: () => Navigator.pop(context, (proof: _value)),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final (kind, label, icon) in _options)
-          InkWell(
-            onTap: () => setState(() => _value = _value == kind ? null : kind),
-            child: Container(
-              height: 46,
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: _c(context).borderDefault),
+    child: RadioGroup<ProofKind>(
+      groupValue: _value,
+      onChanged: (v) => setState(() => _value = v),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (kind, label, icon) in _options)
+            InkWell(
+              onTap: () =>
+                  setState(() => _value = _value == kind ? null : kind),
+              child: SizedBox(
+                height: 47,
+                child: Row(
+                  children: [
+                    Icon(icon, size: 24, color: _c(context).iconDefault),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Text(label, style: const TextStyle(fontSize: 15)),
+                    ),
+                    // Frame `radio ! on / off`; tapping the chosen one clears it.
+                    Radio<ProofKind>(value: kind, toggleable: true),
+                  ],
                 ),
               ),
-              child: Row(
-                children: [
-                  Icon(icon, size: 20, color: _c(context).textMuted),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Text(label, style: const TextStyle(fontSize: 15)),
-                  ),
-                  if (_value == kind)
-                    Icon(
-                      Icons.check,
-                      color: _c(context).actionPrimary,
-                      semanticLabel: 'chosen',
-                    ),
-                ],
-              ),
             ),
-          ),
-      ],
+        ],
+      ),
     ),
   );
 }
@@ -517,7 +521,7 @@ class _AssigneePickerState extends State<AssigneePicker> {
                 for (final m in shown)
                   MemberRow(
                     user: m.user,
-                    subtitle: m.role,
+                    subtitle: memberRoleLabel(m.role),
                     isMe: m == me,
                     selected: m.user.id == _value?.user.id,
                     onTap: () => setState(() => _value = m),
@@ -690,6 +694,11 @@ class MemberRow extends StatelessWidget {
     ),
   );
 }
+
+/// A member's role under their name, as the frames write it:
+/// "Person-in-charge", "Member", "Admin".
+String memberRoleLabel(String role) =>
+    role.isEmpty ? role : role[0].toUpperCase() + role.substring(1);
 
 AppColors _c(BuildContext context) => AppColors.of(context);
 
