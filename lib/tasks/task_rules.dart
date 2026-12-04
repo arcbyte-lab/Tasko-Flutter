@@ -446,3 +446,12 @@ bool canChangeAssignee(
 
 /// A cancelled project's tasks can be read, not changed (0029).
 bool isReadOnly(TaskTab tab) => tab.cancelled;
+
+/// The reviewer chip (0040, owner 2026-12-04): "Ana, Mira", or "Ana +2"
+/// past two. The viewer reads as "Me".
+String reviewersLabel(List<User> reviewers, int? meId) {
+  final names = [for (final u in reviewers) u.id == meId ? 'Me' : u.name];
+  return names.length <= 2
+      ? names.join(', ')
+      : '${names.first} +${names.length - 1}';
+}

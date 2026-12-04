@@ -601,10 +601,17 @@ class FixtureTasksApi implements TasksApi {
   }
 
   @override
-  Future<Task> renameSubtask(Task parent, Task sub, String name) async {
+  Future<Task> updateSubtask(
+    Task parent,
+    Task sub,
+    String name, {
+    int? assigneeId,
+  }) async {
     _assertParentEditor((parent.personal ? _personal : _tasks)[parent.id]!);
     final now = (sub.personal ? _personal : _tasks)[sub.id]!;
-    return _put(now.copyWith(name: name));
+    return _put(
+      now.copyWith(name: name, assigneeId: () => assigneeId ?? now.assigneeId),
+    );
   }
 
   /// Archived, as the server does (0019): it leaves the detail.

@@ -235,9 +235,15 @@ class HttpTasksApi implements TasksApi {
   );
 
   @override
-  Future<Task> renameSubtask(Task parent, Task sub, String name) async => _task(
+  Future<Task> updateSubtask(
+    Task parent,
+    Task sub,
+    String name, {
+    int? assigneeId,
+  }) async => _task(
     await _send('PATCH', '${_taskPath(parent)}/subtasks/${sub.id}', {
       'name': name,
+      'assigneeId': ?assigneeId,
     }),
   );
 

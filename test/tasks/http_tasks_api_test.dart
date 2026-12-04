@@ -612,7 +612,7 @@ void main() {
         parentId: 7,
       );
       await api().createSubtask(parent, 'Check', assigneeId: 4);
-      await api().renameSubtask(parent, sub, 'Check twice');
+      await api().updateSubtask(parent, sub, 'Check twice');
       await api().deleteSubtask(parent, sub);
       await api().updateTask(_task.copyWith(proofRule: () => ProofKind.image));
       expect(sent.map((r) => '${r.method} ${r.url.path}'), [

@@ -22,8 +22,10 @@ Future<String?> showRejectSheet(BuildContext context) =>
 
 /// "submit proof": a required http(s) link (arcbyte decision 0007). Resolves
 /// to it, or null when dismissed.
-Future<String?> showProofSheet(BuildContext context) =>
-    showPicker<String>(context, const V1Screen(_ProofSheet()));
+/// [field] names what to paste: "link", or until uploads (v2-B24) "link to
+/// the image" for an Image task.
+Future<String?> showProofSheet(BuildContext context, {String field = 'link'}) =>
+    showPicker<String>(context, V1Screen(_ProofSheet(field)));
 
 /// "Submitted proofs": every proof of the task, newest first, the top one
 /// tagged Latest (hifi H13).
@@ -180,7 +182,9 @@ class _RejectSheetState extends State<_RejectSheet> {
 }
 
 class _ProofSheet extends StatefulWidget {
-  const _ProofSheet();
+  const _ProofSheet(this.field);
+
+  final String field;
 
   @override
   State<_ProofSheet> createState() => _ProofSheetState();
@@ -200,7 +204,7 @@ class _ProofSheetState extends State<_ProofSheet> {
   Widget build(BuildContext context) => _ReasonFrame(
     title: 'submit proof',
     button: 'send for review',
-    field: 'link',
+    field: widget.field,
     lines: 1,
     destructive: false,
     onReason: (v) => setState(() => _link = v),
