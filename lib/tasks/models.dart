@@ -406,6 +406,7 @@ class Discussion {
     required this.lastBody,
     required this.lastAt,
     required this.unread,
+    this.readOnly = false,
   });
 
   final int taskId;
@@ -420,6 +421,9 @@ class Discussion {
 
   /// Comments by others since the viewer last opened it.
   final int unread;
+
+  /// Its project is cancelled (0029): it reads, it takes no reply.
+  final bool readOnly;
 }
 
 /// The Discussion list and the number of chats with something unread.

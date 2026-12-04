@@ -295,6 +295,7 @@ class HttpTasksApi implements TasksApi {
           lastBody: d['last']['body'] as String,
           lastAt: _time(d['last']['createdAt'])!,
           unread: d['unread'] as int,
+          readOnly: d['readOnly'] as bool? ?? false,
         ),
     ], json['unread'] as int);
   }

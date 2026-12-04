@@ -129,7 +129,8 @@ class HomeState {
   /// Unread notifications, for the bell's dot.
   final int unread;
 
-  /// Chats with something unread, for the Discussion rail's badge.
+  /// Chats with something unread: the dot on the nav bar's Discussion
+  /// icon (owner, 2026-12-04).
   final int chatsUnread;
 
   /// Group, sort and filter from the view-options sheet.
@@ -391,6 +392,9 @@ class HomeCubit extends Cubit<HomeState> {
     await _api.cancelProject(project);
     await reloadTabs();
   }
+
+  /// Discussion loaded its list: the nav bar's dot follows it.
+  void chatsChanged(int unread) => emit(state.copyWith(chatsUnread: unread));
 
   /// Fetches the active tab's tasks and the unread count again, after a
   /// sheet or screen closes.
