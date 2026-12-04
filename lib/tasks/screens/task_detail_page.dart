@@ -12,11 +12,11 @@ import '../tasks_api.dart';
 import '../widgets/pickers.dart' show formatTime;
 import '../widgets/reason_sheets.dart';
 import '../widgets/task_badges.dart';
-import 'discussion_screen.dart' show openConversation;
 import '../../widgets/loading.dart';
 import '../../widgets/round_button.dart';
 import '../../widgets/task_checkbox.dart';
 import '../../widgets/user_avatar.dart';
+import 'task_detail_parts.dart';
 import 'task_detail_sheet.dart';
 
 /// Pushes Task Detail v2 (B44), frame `home ! task-detail`, over the nav
@@ -91,17 +91,14 @@ class _TaskDetailRoute extends StatelessWidget {
             await cubit.requestExtension(v.$1, v.$2);
             if (context.mounted) showToast(context, 'extension requested');
           },
-          onDiscussion: () => openConversation(
-            context,
-            api: api,
-            task: task,
-            place: state.detail!.tab.name,
-            today: today,
-          ),
+          onDiscussion: () => showTaskDiscussion(context, cubit, today),
           onEdit: v1Sheet,
           onMore: v1Sheet,
           onTickSubtask: (sub) => cubit.tickSubtask(sub),
-          onAddSubtask: cubit.addSubtask,
+          onAddSubtask: (name, who) => cubit.addSubtask(name, assignee: who),
+          onEditSubtask: (sub, name, who) =>
+              cubit.editSubtask(sub, name, assignee: who),
+          onDeleteSubtask: cubit.deleteSubtask,
           onOpenSubtask: (sub) => openTaskDetail(
             context,
             api: api,
@@ -112,7 +109,13 @@ class _TaskDetailRoute extends StatelessWidget {
           onStartWorking: cubit.startWorking,
           onMarkDone: cubit.markDone,
           onSubmitProof: () async {
-            final link = await showProofSheet(context);
+            final link = await showProofSheet(
+              context,
+              // Until uploads (v2-B24), a link to the file stands in.
+              field: state.linkStandsIn
+                  ? 'link to the ${task.proofRule!.label.toLowerCase()}'
+                  : 'link',
+            );
             if (link != null) await cubit.submitProof(link);
           },
           onApprove: cubit.approve,
@@ -142,6 +145,8 @@ class TaskDetailPage extends StatelessWidget {
     required this.onMore,
     required this.onTickSubtask,
     required this.onAddSubtask,
+    required this.onEditSubtask,
+    required this.onDeleteSubtask,
     required this.onOpenSubtask,
     required this.onStartWorking,
     required this.onMarkDone,
@@ -162,7 +167,9 @@ class TaskDetailPage extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onMore;
   final ValueChanged<Task> onTickSubtask;
-  final ValueChanged<String> onAddSubtask;
+  final void Function(String name, Member? assignee) onAddSubtask;
+  final void Function(Task sub, String name, Member? assignee) onEditSubtask;
+  final ValueChanged<Task> onDeleteSubtask;
   final ValueChanged<Task> onOpenSubtask;
   final VoidCallback onStartWorking;
   final VoidCallback onMarkDone;
@@ -189,6 +196,8 @@ class TaskDetailPage extends StatelessWidget {
             today: today,
             onTickSubtask: onTickSubtask,
             onAddSubtask: onAddSubtask,
+            onEditSubtask: onEditSubtask,
+            onDeleteSubtask: onDeleteSubtask,
             onOpenSubtask: onOpenSubtask,
           );
     return Scaffold(
@@ -200,6 +209,7 @@ class TaskDetailPage extends StatelessWidget {
               from: from,
               detail: detail,
               team: !state.task.personal,
+              canEdit: state.canEdit,
               onBack: onBack,
               onProofs: onProofs,
               onExtension: onExtension,
@@ -235,6 +245,7 @@ class _TopBar extends StatelessWidget {
     required this.from,
     required this.detail,
     required this.team,
+    required this.canEdit,
     required this.onBack,
     required this.onProofs,
     required this.onExtension,
@@ -246,6 +257,7 @@ class _TopBar extends StatelessWidget {
   final String from;
   final TaskDetail? detail;
   final bool team;
+  final bool canEdit;
   final VoidCallback onBack;
   final VoidCallback onProofs;
   final VoidCallback onExtension;
@@ -288,14 +300,14 @@ class _TopBar extends StatelessWidget {
               tooltip: 'Discussion',
               onTap: onDiscussion,
             ),
-          if (write) ...[
+          if (canEdit)
             RoundButton(
               icon: Icons.edit_outlined,
               tooltip: 'Edit',
               onTap: onEdit,
             ),
+          if (write)
             RoundButton(icon: Icons.more_horiz, tooltip: 'More', onTap: onMore),
-          ],
         ],
       ),
     );
@@ -308,13 +320,17 @@ class _Body extends StatelessWidget {
     required this.today,
     required this.onTickSubtask,
     required this.onAddSubtask,
+    required this.onEditSubtask,
+    required this.onDeleteSubtask,
     required this.onOpenSubtask,
   });
 
   final TaskDetailState state;
   final DateTime today;
   final ValueChanged<Task> onTickSubtask;
-  final ValueChanged<String> onAddSubtask;
+  final void Function(String name, Member? assignee) onAddSubtask;
+  final void Function(Task sub, String name, Member? assignee) onEditSubtask;
+  final ValueChanged<Task> onDeleteSubtask;
   final ValueChanged<Task> onOpenSubtask;
 
   @override
@@ -345,7 +361,7 @@ class _Body extends StatelessWidget {
               Text(
                 task.code!,
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: 14,
                   fontWeight: FontWeight.w500,
                   color: c.textStrong,
                 ),
@@ -408,6 +424,24 @@ class _Body extends StatelessWidget {
                     ? 'Me'
                     : (detail.assignee?.name ?? ''),
               ),
+            // Review only follows a proof (0004); any of them decides (0040).
+            if (proof != null && detail.reviewers.isNotEmpty)
+              GestureDetector(
+                onTap: () => showReviewersSheet(
+                  context,
+                  detail.reviewers,
+                  me?.id,
+                  state.members,
+                ),
+                child: MetaChip(
+                  key: const Key('reviewers-chip'),
+                  leading: UserAvatar(
+                    detail.reviewers.first,
+                    mine: detail.reviewers.first.id == me?.id,
+                  ),
+                  label: 'Reviews: ${reviewersLabel(detail.reviewers, me?.id)}',
+                ),
+              ),
             if (proof != null)
               MetaChip(
                 leading: Icon(
@@ -435,11 +469,18 @@ class _Body extends StatelessWidget {
           _Subtasks(
             subtasks: detail.subtasks,
             readOnly: detail.readOnly,
+            canChange: state.canChangeSubtasks,
+            members: state.members,
+            defaultAssignee: state.members
+                .where((m) => m.user.id == task.assigneeId)
+                .firstOrNull,
             nameOf: (id) => id == me?.id ? 'Me' : state.userOf(id)?.name,
             userOf: state.userOf,
             meId: me?.id,
             onTick: onTickSubtask,
             onAdd: onAddSubtask,
+            onEdit: onEditSubtask,
+            onDelete: onDeleteSubtask,
             onOpen: onOpenSubtask,
           ),
         ],
@@ -455,21 +496,35 @@ class _Subtasks extends StatefulWidget {
   const _Subtasks({
     required this.subtasks,
     required this.readOnly,
+    required this.canChange,
+    required this.members,
+    required this.defaultAssignee,
     required this.nameOf,
     required this.userOf,
     required this.meId,
     required this.onTick,
     required this.onAdd,
+    required this.onEdit,
+    required this.onDelete,
     required this.onOpen,
   });
 
   final List<Task> subtasks;
   final bool readOnly;
+
+  /// Add, edit and delete: the parent's editors (0028).
+  final bool canChange;
+  final List<Member> members;
+
+  /// The new row starts with the parent's assignee, as the server does.
+  final Member? defaultAssignee;
   final String? Function(int? id) nameOf;
   final User? Function(int? id) userOf;
   final int? meId;
   final ValueChanged<Task> onTick;
-  final ValueChanged<String> onAdd;
+  final void Function(String name, Member? assignee) onAdd;
+  final void Function(Task sub, String name, Member? assignee) onEdit;
+  final ValueChanged<Task> onDelete;
   final ValueChanged<Task> onOpen;
 
   @override
@@ -478,6 +533,9 @@ class _Subtasks extends StatefulWidget {
 
 class _SubtasksState extends State<_Subtasks> {
   bool _adding = false;
+
+  /// The sub-task whose row is the edit input, if any.
+  int? _editing;
 
   @override
   Widget build(BuildContext context) {
@@ -519,23 +577,41 @@ class _SubtasksState extends State<_Subtasks> {
           ),
           const SizedBox(height: 4),
         ],
-        for (final s in subs) _row(c, s),
-        if (!widget.readOnly)
+        for (final s in subs)
+          if (_editing == s.id)
+            SubtaskInput(
+              key: ValueKey('subtask-edit-${s.id}'),
+              members: widget.members,
+              meId: widget.meId,
+              initial: s.name,
+              assignee: widget.members
+                  .where((m) => m.user.id == s.assigneeId)
+                  .firstOrNull,
+              onDone: (name, who) {
+                widget.onEdit(s, name, who);
+                setState(() => _editing = null);
+              },
+              onCancel: () => setState(() => _editing = null),
+            )
+          else if (widget.canChange)
+            SwipeActions(
+              onEdit: () => setState(() => _editing = s.id),
+              onDelete: () => widget.onDelete(s),
+              child: _row(c, s),
+            )
+          else
+            _row(c, s),
+        if (widget.canChange)
           if (_adding)
-            TextField(
-              autofocus: true,
-              style: TextStyle(fontSize: 15, color: c.textStrong),
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(
-                hintText: 'Sub-task',
-                hintStyle: TextStyle(color: c.textSubtle),
-                isDense: true,
-              ),
-              onSubmitted: (v) {
-                widget.onAdd(v);
+            SubtaskInput(
+              members: widget.members,
+              meId: widget.meId,
+              assignee: widget.defaultAssignee,
+              onDone: (name, who) {
+                widget.onAdd(name, who);
                 setState(() => _adding = false);
               },
-              onTapOutside: (_) => setState(() => _adding = false),
+              onCancel: () => setState(() => _adding = false),
             )
           else
             TextButton(
@@ -582,9 +658,15 @@ class _SubtasksState extends State<_Subtasks> {
             if (s.assigneeId != null) ...[
               UserAvatar(user, mine: s.assigneeId == widget.meId),
               const SizedBox(width: 6),
-              Text(
-                widget.nameOf(s.assigneeId) ?? '',
-                style: TextStyle(fontSize: 13, color: c.textStrong),
+              // A long name ("Rangga Aditya…") is cut, not the row.
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 110),
+                child: Text(
+                  widget.nameOf(s.assigneeId) ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 15, color: c.textStrong),
+                ),
               ),
             ],
           ],

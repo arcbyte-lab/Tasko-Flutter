@@ -57,8 +57,14 @@ abstract interface class TasksApi {
   /// [assigneeId] null: the parent's assignee, if still in the tab.
   Future<Task> createSubtask(Task parent, String name, {int? assigneeId});
 
-  /// The parent's editors rename or delete a sub-task (0028).
-  Future<Task> renameSubtask(Task parent, Task sub, String name);
+  /// The parent's editors rename, reassign or delete a sub-task (0028).
+  /// [assigneeId] null keeps its assignee.
+  Future<Task> updateSubtask(
+    Task parent,
+    Task sub,
+    String name, {
+    int? assigneeId,
+  });
   Future<void> deleteSubtask(Task parent, Task sub);
 
   Future<Comment> addComment(Task task, String body);
@@ -544,8 +550,14 @@ class FakeTasksApi implements TasksApi {
   );
 
   @override
-  Future<Task> renameSubtask(Task parent, Task sub, String name) async =>
-      _replace(sub.copyWith(name: name));
+  Future<Task> updateSubtask(
+    Task parent,
+    Task sub,
+    String name, {
+    int? assigneeId,
+  }) async => _replace(
+    sub.copyWith(name: name, assigneeId: () => assigneeId ?? sub.assigneeId),
+  );
 
   @override
   Future<void> deleteSubtask(Task parent, Task sub) async =>

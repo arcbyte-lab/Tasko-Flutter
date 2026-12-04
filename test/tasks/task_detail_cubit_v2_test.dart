@@ -149,7 +149,7 @@ void main() {
         );
         expect(added.assigneeId, rangga.user.id);
 
-        await c.renameSubtask(added, 'Test on a small tablet');
+        await c.editSubtask(added, 'Test on a small tablet');
         expect(
           c.state.detail!.subtasks.map((s) => s.name),
           contains('Test on a small tablet'),

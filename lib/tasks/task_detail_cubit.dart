@@ -239,11 +239,12 @@ class TaskDetailCubit extends Cubit<TaskDetailState> {
     await load();
   }
 
-  /// A blank name keeps the old one.
-  Future<void> renameSubtask(Task sub, String name) async {
-    final v = name.trim();
-    if (v.isEmpty || v == sub.name) return;
-    await _api.renameSubtask(state.task, sub, v);
+  /// Rename and reassign in one go; a blank name keeps the old one.
+  Future<void> editSubtask(Task sub, String name, {Member? assignee}) async {
+    final v = name.trim().isEmpty ? sub.name : name.trim();
+    final to = assignee?.user.id;
+    if (v == sub.name && (to == null || to == sub.assigneeId)) return;
+    await _api.updateSubtask(state.task, sub, v, assigneeId: to);
     await load();
   }
 
