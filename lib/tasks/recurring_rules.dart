@@ -200,3 +200,20 @@ DateTime nextDayOfMonth(int day, DateTime today) {
       ? on(today.year, today.month + 1)
       : d;
 }
+
+/// The detail's line under the title (frames `recurring ! detail` and `!
+/// paused`): "Next Thu, Oct 8, 09:00 · never ends", "Starts Fri, Oct 16,
+/// 09:00 · after 4 tasks", "Paused · no new tasks until started", "Ended".
+String detailLine(RecurringTask s, DateTime now) {
+  String at(DateTime d) => '${dayLabel(d, now)}, ${timeOf(d)}';
+  return switch (s.status) {
+    RecurringStatus.paused => 'Paused · no new tasks until started',
+    RecurringStatus.ended => 'Ended',
+    RecurringStatus.notStarted when s.nextRunAt != null =>
+      'Starts ${at(s.nextRunAt!)} · ${endsLabel(s.rule, now)}',
+    _ => switch (upcoming(s, now)) {
+      final next? => 'Next ${at(next)} · ${endsLabel(s.rule, now)}',
+      null => endsLabel(s.rule, now),
+    },
+  };
+}

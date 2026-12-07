@@ -132,6 +132,59 @@ Future<bool> showArchiveConfirm(
     ) ??
     false;
 
+/// `recurring ! detail ! delete-confirm` (0024): the schedule goes with its
+/// waiting tasks; [message] counts them. True on Delete.
+Future<bool> showRecurringDeleteConfirm(
+  BuildContext context, {
+  required String name,
+  required String message,
+}) async =>
+    await showPicker<bool>(
+      context,
+      Builder(
+        builder: (context) {
+          final c = AppColors.of(context);
+          return _SheetFrame(
+            label: 'DELETE RECURRING TASK',
+            actions: [
+              _textAction(
+                context,
+                'Cancel',
+                c.textMuted,
+                () => Navigator.pop(context, false),
+              ),
+              _textAction(
+                context,
+                'Delete',
+                c.actionDanger,
+                () => Navigator.pop(context, true),
+              ),
+            ],
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 6,
+              children: [
+                Text(
+                  'Delete “$name”?',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w500,
+                    color: c.textStrong,
+                  ),
+                ),
+                Text(
+                  message,
+                  style: TextStyle(fontSize: 15, color: c.textMuted),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    ) ??
+    false;
+
 /// `… ! extension-sheet` (0018): the current due, a new one, and a required
 /// reason. Resolves to (new due, reason), or null.
 Future<(DateTime, String)?> showExtensionRequest(
