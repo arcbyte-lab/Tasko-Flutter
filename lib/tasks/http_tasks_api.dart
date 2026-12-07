@@ -154,7 +154,6 @@ class HttpTasksApi implements TasksApi {
     DateTime? dueDate,
     int? assigneeId,
     ProofKind? proofRule,
-    Repeat? repeat,
   }) async => _task(
     await _send('POST', '${_tabPath(tab)}/tasks', {
       'name': name,
@@ -163,7 +162,6 @@ class HttpTasksApi implements TasksApi {
       'dueDate': _date(dueDate),
       'assigneeId': ?assigneeId,
       'proofRule': ?proofRule?.name,
-      'repeat': ?_repeatJson(repeat),
     }),
   );
 
@@ -175,7 +173,6 @@ class HttpTasksApi implements TasksApi {
       'priority': task.priority.level,
       'dueDate': _date(task.dueDate),
       if (!task.personal) 'assigneeId': task.assigneeId,
-      if (!task.personal) 'repeat': _repeatJson(task.repeat),
       if (!task.personal) 'proofRule': task.proofRule?.name,
     }),
   );
@@ -216,7 +213,9 @@ class HttpTasksApi implements TasksApi {
       canReview: json['canReview'] as bool,
       canArchive: json['canArchive'] as bool,
       canRequestExtension: json['canRequestExtension'] as bool,
-      canRepeat: json['canRepeat'] as bool? ?? false,
+      recurring: json['recurring'] == null
+          ? null
+          : _schedule(json['recurring']),
       canViewLog: json['canViewLog'] as bool? ?? false,
       readOnly: json['readOnly'] as bool? ?? false,
     );
@@ -423,24 +422,75 @@ class HttpTasksApi implements TasksApi {
       _send('DELETE', '/projects/${project.id}/members/$userId');
 
   @override
-  Future<List<RepeatingSeries>> repeatingFor(TaskTab division) async => [
-    for (final s in await _get('/divisions/${division.id}/repeating'))
-      RepeatingSeries(
-        _task(s['task']),
-        [for (final r in s['recent']) r['onTime'] as bool],
-        rule: repeatFromJson(s['rule']),
-        ended: s['ended'] as bool? ?? false,
-      ),
-  ];
+  Future<RecurringList> recurringFor(TaskTab division) async {
+    final json = await _get('/divisions/${division.id}/recurring');
+    return (
+      canManage: json['canManage'] as bool,
+      schedules: [for (final s in json['schedules']) _schedule(s)],
+    );
+  }
 
   @override
-  Future<List<Occurrence>> seriesHistory(int seriesId) async => [
-    for (final o in await _get('/series/$seriesId')) _occurrence(o),
-  ];
+  Future<RecurringDetail> recurringTask(int id) async {
+    final json = await _get('/recurring/$id');
+    return (
+      schedule: _schedule(json),
+      canManage: json['canManage'] as bool,
+      occurrences: [for (final t in json['occurrences']) _task(t)],
+    );
+  }
 
   @override
-  Future<void> deleteSeries(int seriesId) =>
-      _send('DELETE', '/series/$seriesId');
+  Future<RecurringTask> createRecurring(
+    TaskTab division, {
+    required String name,
+    String? note,
+    required Priority priority,
+    ProofKind? proofRule,
+    int? assigneeId,
+    required Repeat rule,
+    required String dueTime,
+    DateTime? startsOn,
+  }) async => _schedule(
+    await _send('POST', '/divisions/${division.id}/recurring', {
+      'name': name,
+      'note': note,
+      'priority': priority.level,
+      'proofRule': proofRule?.name,
+      'assigneeId': assigneeId,
+      'rule': {
+        ..._ruleJson(rule, dueTime),
+        'startsOn': ?(startsOn == null ? null : _day(startsOn)),
+      },
+    }),
+  );
+
+  @override
+  Future<RecurringTask> updateRecurring(RecurringTask s) async => _schedule(
+    await _send('PATCH', '/recurring/${s.id}', {
+      'name': s.name,
+      'note': s.description,
+      'priority': s.priority.level,
+      'proofRule': s.proofRule?.name,
+      'assigneeId': s.assigneeId,
+      'rule': _ruleJson(s.rule, s.dueTime),
+    }),
+  );
+
+  @override
+  Future<RecurringTask> pauseRecurring(int id) async =>
+      _schedule(await _send('POST', '/recurring/$id/pause'));
+
+  @override
+  Future<RecurringTask> startRecurring(int id) async =>
+      _schedule(await _send('POST', '/recurring/$id/start'));
+
+  @override
+  Future<RecurringTask> stopRecurring(int id) async =>
+      _schedule(await _send('POST', '/recurring/$id/stop'));
+
+  @override
+  Future<void> deleteRecurring(int id) => _send('DELETE', '/recurring/$id');
 
   @override
   Future<Task> task(int id) async => _task(await _get('/tasks/$id'));
@@ -583,36 +633,63 @@ Task _task(dynamic j) => Task(
   code: j['code'] as String?,
   parentId: j['parentId'] as int?,
   completedAt: _time(j['completedAt']),
-  repeat: j['repeat'] == null ? null : repeatFromJson(j['repeat']),
-  seriesId: j['seriesId'] as int?,
 );
 
-Occurrence _occurrence(dynamic j) => Occurrence(
-  task: _task(j['task']),
-  finishedAt: _time(j['finishedAt']),
-  onTime: j['onTime'] as bool?,
-  proofUrl: j['proofUrl'] as String?,
-);
+const _frequency = {
+  RepeatUnit.day: 'daily',
+  RepeatUnit.week: 'weekly',
+  RepeatUnit.month: 'monthly',
+  RepeatUnit.year: 'yearly',
+};
 
-/// A rule as the server writes it, in a task or in a log row's `changes`.
-/// `until` is a day, not an instant: `YYYY-MM-DD`.
-Repeat repeatFromJson(dynamic j) => Repeat(
-  every: j['every'] as int,
-  unit: RepeatUnit.values.byName(j['unit'] as String),
-  weekdays: [for (final d in j['weekdays']) d as int],
-  until: j['until'] == null ? null : DateTime.parse(j['until'] as String),
-  count: j['count'] as int?,
-);
+/// A day, not an instant: `YYYY-MM-DD`.
+String _day(DateTime d) => d.toIso8601String().substring(0, 10);
 
-Map<String, Object?>? _repeatJson(Repeat? r) => r == null
-    ? null
-    : {
-        'every': r.every,
-        'unit': r.unit.name,
-        'weekdays': r.weekdays,
-        'until': r.until?.toIso8601String().substring(0, 10),
-        'count': r.count,
-      };
+/// A schedule's rule as v2-A24 reads it: `{frequency, every, weekdays,
+/// dueTime, endsOn, endsAfter}`.
+Map<String, Object?> _ruleJson(Repeat r, String dueTime) => {
+  'frequency': _frequency[r.unit],
+  'every': r.every,
+  'weekdays': r.weekdays,
+  'dueTime': dueTime,
+  'endsOn': r.until == null ? null : _day(r.until!),
+  'endsAfter': r.count,
+};
+
+/// A schedule as v2-A24 writes it; a task's detail sends only id, name and
+/// rule.
+RecurringTask _schedule(dynamic j) {
+  final r = j['rule'] as Map<String, dynamic>;
+  final assignee = j['assignee'] as Map<String, dynamic>?;
+  return RecurringTask(
+    id: j['id'] as int,
+    divisionId: j['divisionId'] as int? ?? 0,
+    creatorId: j['creatorId'] as int? ?? 0,
+    name: j['name'] as String,
+    description: j['note'] as String?,
+    priority: Priority.fromLevel(j['priority'] as int? ?? 2),
+    proofRule: ProofKind.fromName(j['proofRule']),
+    assigneeId: assignee?['id'] as int?,
+    assigneeName: assignee?['name'] as String?,
+    rule: Repeat(
+      every: r['every'] as int,
+      unit: _frequency.entries.firstWhere((e) => e.value == r['frequency']).key,
+      weekdays: [for (final d in r['weekdays']) d as int],
+      until: r['endsOn'] == null ? null : DateTime.parse(r['endsOn'] as String),
+      count: r['endsAfter'] as int?,
+    ),
+    dueTime: r['dueTime'] as String,
+    runCount: j['runCount'] as int? ?? 0,
+    nextRunAt: _time(j['nextRunAt']),
+    status: switch (j['status']) {
+      'notStarted' => RecurringStatus.notStarted,
+      'paused' => RecurringStatus.paused,
+      'ended' => RecurringStatus.ended,
+      _ => RecurringStatus.active,
+    },
+    pausedAt: _time(j['pausedAt']),
+  );
+}
 
 /// `{"error": "..."}` from a JSON error body; null for a text body.
 String? _errorCode(String body) {

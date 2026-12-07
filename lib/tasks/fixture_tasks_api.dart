@@ -1,6 +1,7 @@
 import '../account/profile_cubit.dart' show isValidEmail;
 import 'http_tasks_api.dart' show ApiException;
 import 'models.dart';
+import 'recurring_rules.dart';
 import 'task_rules.dart';
 import 'tasks_api.dart';
 
@@ -9,8 +10,6 @@ import 'tasks_api.dart';
 /// staging. Built for one viewer (Mira by default), answering as the server
 /// would for them. Changes live in memory.
 ///
-/// Media, discussions and recurring have no variant cases yet, so they
-/// answer empty until their features add some (plan rule 9).
 // ponytail: answers what the foundation reads; each feature fills in the
 // routes it needs as it moves its tests here, then the old FakeTasksApi goes.
 class FixtureTasksApi implements TasksApi {
@@ -40,6 +39,9 @@ class FixtureTasksApi implements TasksApi {
       if (n['user'] == _meId) _notifications.add(_notification(n));
     }
     _loadDetailCases();
+    for (final s in _list('recurring')) {
+      _schedules[s['id'] as int] = _scheduleOf(s);
+    }
     // A task in review was sent with its proof, as the seed script writes it,
     // unless `proofs` lists its submissions (v2-A16).
     for (final t in _tasks.values) {
@@ -235,7 +237,12 @@ class FixtureTasksApi implements TasksApi {
     description: t['description'] as String?,
     status: _status(t['status']),
     priority: Priority.fromLevel(t['priority'] as int? ?? 2),
-    dueDate: _day(t['dueInDays']),
+    // An occurrence falls due at its schedule's time, as the seed writes it.
+    dueDate: _at(
+      _day(t['dueInDays']),
+      _recurringRow(t['recurring'])?['dueTime'],
+    ),
+    recurringTaskId: t['recurring'] as int?,
     assigneeId: t['assignee'] as int?,
     creatorId: t['creator'] as int,
     proofRule: ProofKind.fromName(t['proofRule']),
@@ -572,6 +579,7 @@ class FixtureTasksApi implements TasksApi {
       canRequestExtension:
           !t.personal && t.assigneeId == _meId && !isReviewer(t, tab, _meId),
       readOnly: isReadOnly(tab),
+      recurring: _schedules[t.recurringTaskId],
     );
   }
 
@@ -840,15 +848,355 @@ class FixtureTasksApi implements TasksApi {
     _notifications.setAll(0, _notifications.map((n) => n.markRead(now)));
   }
 
-  @override
-  Future<List<RepeatingSeries>> repeatingFor(TaskTab division) async =>
-      const [];
+  // Recurring tasks (F8, v2-A24 and A25), as the server answers them.
+  final _schedules = <int, RecurringTask>{};
+
+  Map<String, dynamic>? _recurringRow(Object? id) =>
+      id == null ? null : _list('recurring').firstWhere((s) => s['id'] == id);
+
+  /// [day] at "HH:MM" [time]; [day] as it is without one.
+  static DateTime? _at(DateTime? day, Object? time) {
+    if (day == null || time == null) return day;
+    final [h, m] = (time as String).split(':').map(int.parse).toList();
+    return DateTime(day.year, day.month, day.day, h, m);
+  }
+
+  static const _units = {
+    'daily': RepeatUnit.day,
+    'weekly': RepeatUnit.week,
+    'monthly': RepeatUnit.month,
+    'yearly': RepeatUnit.year,
+  };
+
+  /// A `recurring` case as the server would hold it: its run count is its
+  /// tasks, and an active one's next run is its latest task's due date.
+  RecurringTask _scheduleOf(Map<String, dynamic> s) {
+    final occurrences = [
+      for (final t in _list('tasks'))
+        if (t['recurring'] == s['id']) t['dueInDays'] as int,
+    ]..sort();
+    final status = switch (s['status']) {
+      'Ended' => RecurringStatus.ended,
+      'Paused' => RecurringStatus.paused,
+      _ when occurrences.isEmpty => RecurringStatus.notStarted,
+      _ => RecurringStatus.active,
+    };
+    final time = s['dueTime'] as String;
+    return RecurringTask(
+      id: s['id'] as int,
+      divisionId: s['division'] as int,
+      creatorId: s['creator'] as int,
+      name: s['name'] as String,
+      description: s['note'] as String?,
+      priority: Priority.fromLevel(s['priority'] as int? ?? 2),
+      proofRule: ProofKind.fromName(s['proofRule']),
+      assigneeId: s['assignee'] as int?,
+      assigneeName: s['assignee'] == null
+          ? null
+          : _user(s['assignee'] as int).name,
+      rule: Repeat(
+        every: s['every'] as int? ?? 1,
+        unit: _units[s['frequency']]!,
+        weekdays: [
+          for (final d in s['weekdays'] as List? ?? const []) d as int,
+        ],
+        until: _day(s['endsOnInDays']),
+        count: s['endsAfter'] as int?,
+      ),
+      dueTime: time,
+      runCount: occurrences.length,
+      nextRunAt: switch (status) {
+        RecurringStatus.active => _at(_day(occurrences.last), time),
+        RecurringStatus.notStarted => _at(_day(s['nextRunInDays']), time),
+        _ => null,
+      },
+      status: status,
+      pausedAt: s['pausedDaysAgo'] == null
+          ? null
+          : _day(-(s['pausedDaysAgo'] as int)),
+    );
+  }
+
+  /// [division] as the viewer sees it: 403 outside it.
+  TaskTab _divisionFor(int id) =>
+      _allTabs()
+          .where((t) => t.kind == TabKind.division && t.id == id)
+          .firstOrNull ??
+      (throw const ApiException(403, 'Not a member'));
+
+  /// The schedule, for a member of its division; with [write], for a lead.
+  RecurringTask _schedule(int id, {bool write = false}) {
+    final s = _schedules[id];
+    if (s == null) throw const ApiException(404, 'No such recurring task');
+    final division = _divisionFor(s.divisionId);
+    if (write && !canManageRepeats(division)) _leadsOnly();
+    return s;
+  }
+
+  static Never _leadsOnly() => throw const ApiException(
+    403,
+    'Only a division admin or supervisor can change recurring tasks',
+  );
+
+  static int _rank(RecurringTask s) => switch (s.status) {
+    RecurringStatus.paused => 1,
+    RecurringStatus.ended => 2,
+    _ => 0,
+  };
 
   @override
-  Future<List<Occurrence>> seriesHistory(int seriesId) async => const [];
+  Future<RecurringList> recurringFor(TaskTab division) async {
+    final tab = _divisionFor(division.id);
+    final list =
+        [
+          for (final s in _schedules.values)
+            if (s.divisionId == division.id) s,
+        ]..sort((a, b) {
+          final rank = _rank(a).compareTo(_rank(b));
+          if (rank != 0) return rank;
+          final x = a.nextRunAt, y = b.nextRunAt;
+          if (x != null && y != null && x != y) return x.compareTo(y);
+          return a.id.compareTo(b.id);
+        });
+    return (canManage: canManageRepeats(tab), schedules: list);
+  }
 
   @override
-  Future<void> deleteSeries(int seriesId) async {}
+  Future<RecurringDetail> recurringTask(int id) async {
+    final s = _schedule(id);
+    return (
+      schedule: s,
+      canManage: canManageRepeats(_divisionFor(s.divisionId)),
+      occurrences: _occurrencesOf(id),
+    );
+  }
+
+  /// Newest first.
+  List<Task> _occurrencesOf(int id) =>
+      [
+        for (final t in _tasks.values)
+          if (t.recurringTaskId == id) t,
+      ]..sort((a, b) {
+        final due = b.dueDate!.compareTo(a.dueDate!);
+        return due != 0 ? due : b.id.compareTo(a.id);
+      });
+
+  @override
+  Future<RecurringTask> createRecurring(
+    TaskTab division, {
+    required String name,
+    String? note,
+    required Priority priority,
+    ProofKind? proofRule,
+    int? assigneeId,
+    required Repeat rule,
+    required String dueTime,
+    DateTime? startsOn,
+  }) async {
+    if (!canManageRepeats(_divisionFor(division.id))) _leadsOnly();
+    if (name.trim().isEmpty) {
+      throw const ApiException(400, 'name must be a non-empty string');
+    }
+    if (assigneeId != null &&
+        !_list(
+          'divisionMembers',
+        ).any((m) => m['division'] == division.id && m['user'] == assigneeId)) {
+      throw const ApiException(422, 'The assignee is not a member of this tab');
+    }
+    final later = startsOn != null && startsOn.isAfter(_today);
+    final slot = firstSlot(rule, dueTime, later ? startsOn : _now);
+    if (pastEnd(rule, slot, 0)) {
+      throw const ApiException(422, 'The rule ends before its first task');
+    }
+    final s = RecurringTask(
+      id: ++_nextId,
+      divisionId: division.id,
+      creatorId: _meId,
+      name: name.trim(),
+      description: note,
+      priority: priority,
+      proofRule: proofRule,
+      assigneeId: assigneeId,
+      assigneeName: assigneeId == null ? null : _user(assigneeId).name,
+      rule: rule,
+      dueTime: dueTime,
+      nextRunAt: slot,
+      status: RecurringStatus.notStarted,
+    );
+    _schedules[s.id] = s;
+    if (!later) _occur(s, slot);
+    return _schedules[s.id]!;
+  }
+
+  /// Creates [s]'s task due at [slot], and moves the schedule on. The task's
+  /// creator is the schedule's, so it reviews it with the leads (0040).
+  void _occur(RecurringTask s, DateTime slot) {
+    final id = ++_nextId;
+    _tasks[id] = Task(
+      id: id,
+      name: s.name,
+      description: s.description,
+      status: TaskStatus.waiting,
+      priority: s.priority,
+      dueDate: slot,
+      assigneeId: s.assigneeId,
+      creatorId: s.creatorId,
+      proofRule: s.proofRule,
+      code: 'NEW-$id',
+      recurringTaskId: s.id,
+    );
+    _place[id] = (division: s.divisionId, project: null);
+    _schedules[s.id] = s.copyWith(
+      status: RecurringStatus.active,
+      runCount: s.runCount + 1,
+      nextRunAt: () => slot,
+    );
+  }
+
+  @override
+  Future<RecurringTask> updateRecurring(RecurringTask schedule) async {
+    final before = _schedule(schedule.id, write: true);
+    if (before.status == RecurringStatus.ended) {
+      throw const ApiException(409, 'This recurring task has ended');
+    }
+    var next = before.nextRunAt;
+    // Before its first task, the first slot moves with the rule.
+    if (before.status == RecurringStatus.notStarted && next != null) {
+      final day = DateTime(next.year, next.month, next.day);
+      next = firstSlot(
+        schedule.rule,
+        schedule.dueTime,
+        day.isAfter(_now) ? day : _now,
+      );
+    }
+    return _schedules[schedule.id] = RecurringTask(
+      id: before.id,
+      divisionId: before.divisionId,
+      creatorId: before.creatorId,
+      name: schedule.name,
+      description: schedule.description,
+      priority: schedule.priority,
+      proofRule: schedule.proofRule,
+      assigneeId: schedule.assigneeId,
+      assigneeName: schedule.assigneeId == null
+          ? null
+          : _user(schedule.assigneeId!).name,
+      rule: schedule.rule,
+      dueTime: schedule.dueTime,
+      runCount: before.runCount,
+      nextRunAt: next,
+      status: before.status,
+      pausedAt: before.pausedAt,
+    );
+  }
+
+  @override
+  Future<RecurringTask> pauseRecurring(int id) async {
+    final s = _schedule(id, write: true);
+    if (s.status != RecurringStatus.active &&
+        s.status != RecurringStatus.notStarted) {
+      throw const ApiException(
+        409,
+        'Only an active recurring task can be paused',
+      );
+    }
+    return _schedules[id] = s.copyWith(
+      status: RecurringStatus.paused,
+      nextRunAt: () => null,
+      pausedAt: () => _now,
+    );
+  }
+
+  @override
+  Future<RecurringTask> startRecurring(int id) async {
+    final s = _schedule(id, write: true);
+    if (s.status != RecurringStatus.paused) {
+      throw const ApiException(
+        409,
+        'Only a paused recurring task can be started',
+      );
+    }
+    final slot = firstSlot(s.rule, s.dueTime, _now);
+    if (pastEnd(s.rule, slot, s.runCount)) {
+      return _schedules[id] = s.copyWith(
+        status: RecurringStatus.ended,
+        pausedAt: () => null,
+      );
+    }
+    _occur(s.copyWith(pausedAt: () => null), slot);
+    return _schedules[id]!;
+  }
+
+  @override
+  Future<RecurringTask> stopRecurring(int id) async {
+    final s = _schedule(id, write: true);
+    if (s.status == RecurringStatus.ended) {
+      throw const ApiException(409, 'This recurring task has already ended');
+    }
+    return _schedules[id] = s.copyWith(
+      status: RecurringStatus.ended,
+      nextRunAt: () => null,
+      pausedAt: () => null,
+    );
+  }
+
+  @override
+  Future<void> deleteRecurring(int id) async {
+    _schedule(id, write: true);
+    for (final t in _occurrencesOf(id)) {
+      if (t.status == TaskStatus.waiting) {
+        _tasks.remove(t.id);
+        _tasks.removeWhere((_, x) => x.parentId == t.id);
+      } else {
+        _tasks[t.id] = Task(
+          id: t.id,
+          name: t.name,
+          status: t.status,
+          priority: t.priority,
+          dueDate: t.dueDate,
+          description: t.description,
+          assigneeId: t.assigneeId,
+          creatorId: t.creatorId,
+          proofRule: t.proofRule,
+          code: t.code,
+          parentId: t.parentId,
+          completedAt: t.completedAt,
+        );
+      }
+    }
+    _schedules.remove(id);
+  }
+
+  /// The cron's step (v2-A25) at [now]: each active schedule whose next run
+  /// has passed gets its next task, or ends once run out. One not started
+  /// makes its first task when its start day begins. Returns how many.
+  int runDue(DateTime now) {
+    var made = 0;
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    for (final s in [..._schedules.values]) {
+      final next = s.nextRunAt;
+      if (next == null) continue;
+      final first = s.status == RecurringStatus.notStarted;
+      if (!(first
+          ? next.isBefore(tomorrow)
+          : s.status == RecurringStatus.active && !next.isAfter(now))) {
+        continue;
+      }
+      final slot = first && !next.isBefore(now)
+          ? next
+          : nextSlot(s.rule, s.dueTime, next, now);
+      if (pastEnd(s.rule, slot, s.runCount)) {
+        _schedules[s.id] = s.copyWith(
+          status: RecurringStatus.ended,
+          nextRunAt: () => null,
+        );
+      } else {
+        _occur(s, slot);
+        made++;
+      }
+    }
+    return made;
+  }
 
   @override
   Future<({List<MediaFolder> projects, List<MediaFolder> divisions})>

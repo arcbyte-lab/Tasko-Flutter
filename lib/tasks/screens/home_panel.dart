@@ -15,8 +15,8 @@ import 'project_sheets.dart';
 import 'task_detail_page.dart';
 
 /// The create menu (B39), narrowed to what the viewer may do: New Project
-/// for division leads only (0010), and New Task. New Recurring Task returns
-/// with F8 (0024).
+/// for division leads only (0010), New Task, and New Recurring Task for
+/// division leads (0012, 0024).
 List<CreateAction> createActions(BuildContext context, HomeState state) {
   final cubit = context.read<HomeCubit>();
   final api = context.read<TasksApi>();
@@ -58,7 +58,22 @@ List<CreateAction> createActions(BuildContext context, HomeState state) {
         await cubit.reload();
       },
     ),
-    // New Recurring Task waits for F8's schedule (0024; owner, 2026-12-04).
+    if (leads.isNotEmpty)
+      (
+        icon: Icons.repeat,
+        label: 'New Recurring Task',
+        onTap: () async {
+          await showCreateTaskSheet(
+            context,
+            api: api,
+            tab: leads.first,
+            today: state.today,
+            tabs: leads,
+            repeat: Repeat(weekdays: [state.today.weekday]),
+          );
+          await cubit.reload();
+        },
+      ),
   ];
 }
 

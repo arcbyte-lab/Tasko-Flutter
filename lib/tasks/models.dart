@@ -40,9 +40,8 @@ enum ProofKind {
   String get label => '${name[0].toUpperCase()}${name.substring(1)}';
 }
 
-/// A repeat rule: every N units, on weekdays for weekly, ending on a date or
-/// after N times. A [RecurringTask]'s rule and end (0024); still also the
-/// old rule on a task (0009) until the recurring screens move to schedules.
+/// A recurring task's rule (0024): every N units, on weekdays for weekly,
+/// ending on a date or after N tasks in all.
 class Repeat {
   const Repeat({
     this.every = 1,
@@ -61,7 +60,7 @@ class Repeat {
   /// The last day an occurrence may fall on.
   final DateTime? until;
 
-  /// Occurrences left, this one included.
+  /// Ends after this many tasks in all.
   final int? count;
 }
 
@@ -83,8 +82,6 @@ class Task {
     this.code,
     this.parentId,
     this.completedAt,
-    this.repeat,
-    this.seriesId,
     this.recurringTaskId,
   });
 
@@ -117,13 +114,6 @@ class Task {
   /// `completed_date` or `completed_at`.
   final DateTime? completedAt;
 
-  /// Workspace tasks only.
-  final Repeat? repeat;
-
-  /// The first task's id, shared by every occurrence of a repeating task
-  /// (arcbyte decision 0012). Null if it never repeated.
-  final int? seriesId;
-
   /// The schedule that created it (0024); null for a one-off task.
   final int? recurringTaskId;
 
@@ -136,8 +126,6 @@ class Task {
     int? Function()? assigneeId,
     int? creatorId,
     DateTime? Function()? completedAt,
-    Repeat? Function()? repeat,
-    int? Function()? seriesId,
     ProofKind? Function()? proofRule,
   }) => Task(
     id: id,
@@ -153,18 +141,17 @@ class Task {
     code: code,
     parentId: parentId,
     completedAt: completedAt != null ? completedAt() : this.completedAt,
-    repeat: repeat != null ? repeat() : this.repeat,
-    seriesId: seriesId != null ? seriesId() : this.seriesId,
     recurringTaskId: recurringTaskId,
   );
 }
 
-enum RecurringStatus { active, paused, ended }
+/// [notStarted] is active with no task yet: it starts on a later day.
+enum RecurringStatus { notStarted, active, paused, ended }
 
 /// A recurring task is a schedule (arcbyte decision 0024): it creates one
 /// occurrence at a time on its dates, whether the last one is done or not.
-/// Only a division's leads run it. Its [creatorId] reviews its occurrences
-/// (0036).
+/// Every division member reads it; only its leads run it (0012). Its
+/// [creatorId] reviews its occurrences with the division's leads (0040).
 class RecurringTask {
   const RecurringTask({
     required this.id,
@@ -176,7 +163,8 @@ class RecurringTask {
     this.priority = Priority.medium,
     this.proofRule,
     this.assigneeId,
-    this.dueTime,
+    this.assigneeName,
+    this.dueTime = '09:00',
     this.runCount = 0,
     this.nextRunAt,
     this.status = RecurringStatus.active,
@@ -193,54 +181,57 @@ class RecurringTask {
 
   /// Null once the assignee left; the schedule keeps running.
   final int? assigneeId;
+  final String? assigneeName;
 
   /// Every, unit and weekdays; `until` and `count` are its end.
   final Repeat rule;
 
-  /// "HH:MM", the occurrences' due time.
-  final String? dueTime;
+  /// "HH:MM", the occurrences' due time, on the team's clock.
+  final String dueTime;
   final int runCount;
   final DateTime? nextRunAt;
   final RecurringStatus status;
   final DateTime? pausedAt;
+
+  /// The server's own fields moved on; the rest as they are.
+  RecurringTask copyWith({
+    RecurringStatus? status,
+    int? runCount,
+    DateTime? Function()? nextRunAt,
+    DateTime? Function()? pausedAt,
+  }) => RecurringTask(
+    id: id,
+    divisionId: divisionId,
+    creatorId: creatorId,
+    name: name,
+    rule: rule,
+    description: description,
+    priority: priority,
+    proofRule: proofRule,
+    assigneeId: assigneeId,
+    assigneeName: assigneeName,
+    dueTime: dueTime,
+    runCount: runCount ?? this.runCount,
+    nextRunAt: nextRunAt != null ? nextRunAt() : this.nextRunAt,
+    status: status ?? this.status,
+    pausedAt: pausedAt != null ? pausedAt() : this.pausedAt,
+  );
+
+  /// Tasks still to come when it ends after N; null when it doesn't.
+  int? get left => rule.count == null
+      ? null
+      : (rule.count! - runCount).clamp(0, rule.count!);
 }
 
-/// One occurrence of a repeating task, and how it went. [onTime] is null
-/// while it is open. It counts as finished when it was sent for review, or
-/// else ticked done (arcbyte decision 0012).
-class Occurrence {
-  const Occurrence({
-    required this.task,
-    this.finishedAt,
-    this.onTime,
-    this.proofUrl,
-  });
+/// A division's schedules, and whether the viewer may change them (0012).
+typedef RecurringList = ({bool canManage, List<RecurringTask> schedules});
 
-  final Task task;
-  final DateTime? finishedAt;
-  final bool? onTime;
-
-  /// The latest proof's link.
-  final String? proofUrl;
-}
-
-/// A repeating task set up in a division: its latest [task], its [rule], and
-/// whether each of its last 5 finished occurrences was on time, newest first.
-/// An [ended] one was stopped or ran out; it stays until a lead deletes it
-/// (arcbyte decision 0013).
-class RepeatingSeries {
-  const RepeatingSeries(
-    this.task,
-    this.recent, {
-    required this.rule,
-    this.ended = false,
-  });
-
-  final Task task;
-  final List<bool> recent;
-  final Repeat rule;
-  final bool ended;
-}
+/// One schedule, with its occurrences newest first.
+typedef RecurringDetail = ({
+  RecurringTask schedule,
+  bool canManage,
+  List<Task> occurrences,
+});
 
 /// [myTasks] and [allTasks] are not places and never go to the API.
 /// [myTasks] gathers the user's tasks from the other tabs (arcbyte decision
@@ -497,7 +488,7 @@ class TaskDetail {
     this.canReview = false,
     this.canArchive = false,
     this.canRequestExtension = false,
-    this.canRepeat = false,
+    this.recurring,
     this.canViewLog = false,
     this.readOnly = false,
   });
@@ -534,9 +525,9 @@ class TaskDetail {
   /// The viewer is a member, not management.
   final bool canRequestExtension;
 
-  /// A workspace's top-level task, and the viewer is one of its division's
-  /// admins or supervisors (arcbyte decision 0012).
-  final bool canRepeat;
+  /// The schedule that created it, for the context strip (F8); null for a
+  /// one-off task. Only its id, name, rule and time are filled in.
+  final RecurringTask? recurring;
 
   /// The viewer leads the task's tab: its division's admins and supervisors,
   /// or its project's owners and persons-in-charge. The server's name is

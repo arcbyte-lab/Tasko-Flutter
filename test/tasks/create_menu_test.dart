@@ -62,8 +62,8 @@ void main() {
       )
       .color;
 
-  testWidgets('a lead gets New Project and New Task, no New Recurring Task '
-      'until F8; the ring stays pressed while open; a tap outside closes it', (
+  testWidgets('a lead gets New Project, New Task and New Recurring Task '
+      '(F8); the ring stays pressed while open; a tap outside closes it', (
     tester,
   ) async {
     await pump(tester);
@@ -71,7 +71,7 @@ void main() {
     await openMenu(tester);
     expect(find.text('New Project'), findsOneWidget);
     expect(find.text('New Task'), findsOneWidget);
-    expect(find.text('New Recurring Task'), findsNothing);
+    expect(find.text('New Recurring Task'), findsOneWidget);
     expect(ringFill(tester), AppColors.dark.surfaceRaisedPressed);
 
     await tester.tapAt(const Offset(20, 600));

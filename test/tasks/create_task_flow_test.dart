@@ -154,7 +154,7 @@ void main() {
     await tester.tap(done());
     await tester.pumpAndSettle();
     expect(find.byTooltip('Assignee'), findsOneWidget);
-    expect(find.byTooltip('Repeat'), findsNothing, reason: 'hidden until F8');
+    expect(find.byTooltip('Repeat'), findsOneWidget, reason: 'Mira leads tech');
 
     await tester.tap(find.byIcon(Icons.expand_more));
     await tester.pumpAndSettle();

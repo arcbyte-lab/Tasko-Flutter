@@ -34,8 +34,7 @@ abstract interface class TasksApi {
   Future<List<Member>> membersOf(TaskTab tab);
 
   /// Creates a task in [tab]: a personal task in `private`, otherwise a team
-  /// task. The server fills in `code`, `division_id` and `creator_id`. A
-  /// [repeat] needs a division lead and a due date (arcbyte decision 0012).
+  /// task. The server fills in `code`, `division_id` and `creator_id`.
   Future<Task> createTask(
     TaskTab tab, {
     required String name,
@@ -44,7 +43,6 @@ abstract interface class TasksApi {
     DateTime? dueDate,
     int? assigneeId,
     ProofKind? proofRule,
-    Repeat? repeat,
   });
 
   /// Saves [task]'s editable fields: name, description, priority, due date,
@@ -147,16 +145,43 @@ abstract interface class TasksApi {
   /// tasks there lose their assignee.
   Future<void> removeMember(TaskTab project, int userId);
 
-  /// [division]'s live repeating tasks, soonest due first. Leads only
-  /// (arcbyte decision 0012).
-  Future<List<RepeatingSeries>> repeatingFor(TaskTab division);
+  /// [division]'s recurring tasks (v2-A24, 0024): active by next run, then
+  /// paused, then ended. Every member reads them; `canManage` is whether the
+  /// viewer, a lead, may change them (0012).
+  Future<RecurringList> recurringFor(TaskTab division);
 
-  /// Every occurrence of a series, newest first.
-  Future<List<Occurrence>> seriesHistory(int seriesId);
+  /// One schedule and its tasks, newest first.
+  Future<RecurringDetail> recurringTask(int id);
 
-  /// Deletes the series' open task, and its rule with it, only while it is
-  /// waiting; a started one fails with 409 and can only be stopped.
-  Future<void> deleteSeries(int seriesId);
+  /// Leads only. Makes its first task at once, unless [startsOn] is a later
+  /// day: then it is not started until that day.
+  Future<RecurringTask> createRecurring(
+    TaskTab division, {
+    required String name,
+    String? note,
+    required Priority priority,
+    ProofKind? proofRule,
+    int? assigneeId,
+    required Repeat rule,
+    required String dueTime,
+    DateTime? startsOn,
+  });
+
+  /// Saves [schedule]'s fields and rule. Tasks already created keep their
+  /// dates and details; the change applies from the next one (0024).
+  Future<RecurringTask> updateRecurring(RecurringTask schedule);
+
+  /// No new tasks until started; its open ones stay (owner, 2026-12-07).
+  Future<RecurringTask> pauseRecurring(int id);
+
+  /// Picks up at the next slot ahead, at once, with no catch-up.
+  Future<RecurringTask> startRecurring(int id);
+
+  /// Ends it for good; its open tasks stay, and it stays listed (0013).
+  Future<RecurringTask> stopRecurring(int id);
+
+  /// Deletes it and its waiting tasks; started and finished ones are kept.
+  Future<void> deleteRecurring(int id);
 
   /// One team task, for opening it by id. 404 once deleted, 403 outside the
   /// viewer's tabs.
@@ -195,8 +220,6 @@ class FakeTasksApi implements TasksApi {
   /// Newest first.
   final _proofs = <int, List<Proof>>{};
 
-  /// An ended repeat's last rule, by its latest task's id (decision 0013).
-  final _ended = <int, Repeat>{};
   final _tabs = [TaskTab.private, tech, taskoApp, taskoWeb];
   final _members = <TaskTab, List<Member>>{};
 
@@ -263,68 +286,7 @@ class FakeTasksApi implements TasksApi {
         completedAt: () => status == TaskStatus.done ? DateTime.now() : null,
       ),
     );
-    if (status == TaskStatus.done) _nextOccurrence(done);
     return _find(done.id, personal: done.personal);
-  }
-
-  /// As Tasko-API does (arcbyte decisions 0009, 0012): finishing a repeating
-  /// task creates the next one, one step later, and the rule moves onto it.
-  void _nextOccurrence(Task done) {
-    final r = done.repeat, due = done.dueDate;
-    if (r == null || due == null) return;
-    if (r.count == 1) return _end(done);
-    // ponytail: steps whole units and ignores weekdays; the server's nextDue is the real one.
-    final next = switch (r.unit) {
-      RepeatUnit.day => due.add(Duration(days: r.every)),
-      RepeatUnit.week => due.add(Duration(days: 7 * r.every)),
-      RepeatUnit.month => DateTime(
-        due.year,
-        due.month + r.every,
-        due.day,
-        due.hour,
-        due.minute,
-      ),
-      RepeatUnit.year => DateTime(
-        due.year + r.every,
-        due.month,
-        due.day,
-        due.hour,
-        due.minute,
-      ),
-    };
-    final until = r.until;
-    if (until != null && next.isAfter(until.add(const Duration(days: 1)))) {
-      return _end(done);
-    }
-    _replace(done.copyWith(repeat: () => null));
-    _add(
-      _tabOf(done),
-      Task(
-        id: _nextId(),
-        name: done.name,
-        description: done.description,
-        priority: done.priority,
-        dueDate: next,
-        assigneeId: done.assigneeId,
-        proofRule: done.proofRule,
-        status: TaskStatus.waiting,
-        repeat: Repeat(
-          every: r.every,
-          unit: r.unit,
-          weekdays: r.weekdays,
-          until: r.until,
-          count: r.count == null ? null : r.count! - 1,
-        ),
-        seriesId: done.seriesId,
-      ),
-      creator: _me,
-    );
-  }
-
-  /// The repeat ran out: it ends, and stays listed until deleted.
-  void _end(Task last) {
-    _ended[last.id] = last.repeat!;
-    _replace(last.copyWith(repeat: () => null));
   }
 
   @override
@@ -344,12 +306,8 @@ class FakeTasksApi implements TasksApi {
     DateTime? dueDate,
     int? assigneeId,
     ProofKind? proofRule,
-    Repeat? repeat,
   }) async {
     final personal = tab.kind == TabKind.private;
-    if (repeat != null && !canManageRepeats(_mine(tab))) {
-      _refuse(403, 'Only a division admin or supervisor can set up a repeat');
-    }
     final id = _nextId();
     return _add(
       tab,
@@ -362,8 +320,6 @@ class FakeTasksApi implements TasksApi {
         assigneeId: personal ? null : assigneeId,
         status: personal ? TaskStatus.todo : TaskStatus.waiting,
         personal: personal,
-        repeat: repeat,
-        seriesId: repeat == null ? null : id,
       ),
       creator: _me,
     );
@@ -371,30 +327,8 @@ class FakeTasksApi implements TasksApi {
 
   @override
   Future<Task> updateTask(Task task) async {
-    final before = _find(task.id, personal: task.personal);
-    if (!_sameRule(before.repeat, task.repeat) &&
-        !canManageRepeats(_mine(_tabOf(task)))) {
-      _refuse(403, 'Only a division admin or supervisor can set up a repeat');
-    }
-    // Stopping ends the repeat; turning it on starts a series, or continues
-    // the one it was in.
-    if (task.repeat == null) {
-      if (before.repeat != null) _ended[task.id] = before.repeat!;
-      return _replace(task);
-    }
-    _ended.remove(task.id);
-    return _replace(task.copyWith(seriesId: () => before.seriesId ?? task.id));
+    return _replace(task);
   }
-
-  static bool _sameRule(Repeat? a, Repeat? b) =>
-      a == b ||
-      (a != null &&
-          b != null &&
-          a.every == b.every &&
-          a.unit == b.unit &&
-          a.until == b.until &&
-          a.count == b.count &&
-          a.weekdays.join() == b.weekdays.join());
 
   @override
   Future<TaskDetail> detail(Task task) async {
@@ -419,10 +353,6 @@ class FakeTasksApi implements TasksApi {
       canReview: team && tab == taskoWeb,
       canArchive: team && _creatorOf[task.id] == _me.id,
       canRequestExtension: team && tab != taskoWeb && task.assigneeId == _me.id,
-      canRepeat:
-          tab.kind == TabKind.division &&
-          task.parentId == null &&
-          canManageRepeats(_mine(tab)),
       canViewLog: team && _opensLog(tab),
     );
   }
@@ -787,95 +717,44 @@ class FakeTasksApi implements TasksApi {
     if (self) _tabs.remove(project);
   }
 
-  @override
-  Future<List<RepeatingSeries>> repeatingFor(TaskTab division) async {
-    _assertLead(division);
-    final all = _tasks[division] ?? <Task>[];
-    // Live soonest first, then ended latest first, as the server sorts them.
-    final live = [
-      for (final t in all)
-        if (t.repeat != null && t.parentId == null) t,
-    ]..sort((a, b) => a.dueDate!.compareTo(b.dueDate!));
-    final ended = [
-      for (final t in all)
-        if (_ended.containsKey(t.id)) t,
-    ]..sort((a, b) => b.dueDate!.compareTo(a.dueDate!));
-    return [
-      for (final t in [...live, ...ended])
-        RepeatingSeries(
-          t,
-          [
-            for (final o in _occurrences(
-              t.seriesId!,
-            ).where((o) => o.onTime != null).take(5))
-              o.onTime!,
-          ],
-          rule: t.repeat ?? _ended[t.id]!,
-          ended: t.repeat == null,
-        ),
-    ];
-  }
+  // Schedules (F8) live on [FixtureTasksApi]; this older fake has none.
+  Never _noSchedules() =>
+      _refuse(501, 'Recurring tasks are on FixtureTasksApi');
 
   @override
-  Future<List<Occurrence>> seriesHistory(int seriesId) async {
-    final list = _occurrences(seriesId);
-    if (list.isEmpty) _refuse(404, 'No such series');
-    _assertLead(_tabOf(list.first.task));
-    return list;
-  }
+  Future<RecurringList> recurringFor(TaskTab division) async => _noSchedules();
 
   @override
-  Future<void> deleteSeries(int seriesId) async {
-    final head = _tasks.values
-        .expand((l) => l)
-        .where(
-          (t) =>
-              t.seriesId == seriesId &&
-              (t.repeat != null || _ended.containsKey(t.id)),
-        )
-        .firstOrNull;
-    if (head == null) _refuse(404, 'No such repeating task');
-    final tab = _tabOf(head);
-    _assertLead(tab);
-    if (head.repeat != null) {
-      if (head.status != TaskStatus.waiting) {
-        _refuse(409, 'Already started — stop repeating instead');
-      }
-      _tasks[tab]!.remove(head);
-    }
-    // The series leaves the view; its finished tasks stay (decision 0013).
-    _ended.remove(head.id);
-    final list = _tasks[tab]!;
-    for (final (i, t) in list.indexed) {
-      if (t.seriesId == seriesId) list[i] = t.copyWith(seriesId: () => null);
-    }
-  }
+  Future<RecurringDetail> recurringTask(int id) async => _noSchedules();
 
-  /// A series, newest due first. Finished when it was ticked done: the fake
-  /// keeps no review date.
-  List<Occurrence> _occurrences(int seriesId) {
-    final list = [
-      for (final t in _tasks.values.expand((l) => l))
-        if (t.seriesId == seriesId) t,
-    ]..sort((a, b) => b.dueDate!.compareTo(a.dueDate!));
-    return [
-      for (final t in list)
-        Occurrence(
-          task: t,
-          finishedAt: t.status == TaskStatus.done ? t.completedAt : null,
-          onTime: t.status == TaskStatus.done
-              ? !t.completedAt!.isAfter(t.dueDate!)
-              : null,
-          proofUrl: _proofs[t.id]?.first.url,
-        ),
-    ];
-  }
+  @override
+  Future<RecurringTask> createRecurring(
+    TaskTab division, {
+    required String name,
+    String? note,
+    required Priority priority,
+    ProofKind? proofRule,
+    int? assigneeId,
+    required Repeat rule,
+    required String dueTime,
+    DateTime? startsOn,
+  }) async => _noSchedules();
 
-  void _assertLead(TaskTab division) {
-    if (!canManageRepeats(_mine(division))) {
-      _refuse(403, 'Only a division admin or supervisor can see repeats');
-    }
-  }
+  @override
+  Future<RecurringTask> updateRecurring(RecurringTask schedule) async =>
+      _noSchedules();
+
+  @override
+  Future<RecurringTask> pauseRecurring(int id) async => _noSchedules();
+
+  @override
+  Future<RecurringTask> startRecurring(int id) async => _noSchedules();
+
+  @override
+  Future<RecurringTask> stopRecurring(int id) async => _noSchedules();
+
+  @override
+  Future<void> deleteRecurring(int id) async => _noSchedules();
 
   Task _find(int id, {bool personal = false}) => _tasks.values
       .expand((l) => l)

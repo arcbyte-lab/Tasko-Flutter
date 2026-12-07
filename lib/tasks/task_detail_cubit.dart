@@ -133,12 +133,6 @@ class TaskDetailCubit extends Cubit<TaskDetailState> {
     return load();
   }
 
-  Future<void> _save(Task t) async {
-    emit(state.copyWith(task: t));
-    await _api.updateTask(t);
-    await load(); // the assignee shown may have changed
-  }
-
   void startEdit() => emit(
     state.copyWith(
       draft: () => state.task,
@@ -181,10 +175,6 @@ class TaskDetailCubit extends Cubit<TaskDetailState> {
     await _api.updateTask(t);
     await load(); // the assignee shown may have changed
   }
-
-  /// Null stops it repeating.
-  Future<void> setRepeat(Repeat? r) =>
-      _save(state.task.copyWith(repeat: () => r));
 
   Future<void> startWorking() => _status(TaskStatus.inProgress);
 

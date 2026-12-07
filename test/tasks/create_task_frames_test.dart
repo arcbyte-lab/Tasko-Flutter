@@ -81,13 +81,13 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      testWidgets('the menu: a lead gets New Project and New Task, a member '
-          'New Task; no New Recurring Task until F8', (tester) async {
+      testWidgets('the menu: a lead gets New Project, New Task and New '
+          'Recurring Task (F8), a member New Task', (tester) async {
         await onHome(tester, 'ana');
         await openMenu(tester);
         expect(find.text('New Project'), findsOneWidget);
         expect(find.text('New Task'), findsOneWidget);
-        expect(find.text('New Recurring Task'), findsNothing);
+        expect(find.text('New Recurring Task'), findsOneWidget);
         await tester.tapAt(const Offset(20, 600));
         await tester.pumpAndSettle();
 
@@ -95,6 +95,7 @@ void main() {
         await openMenu(tester);
         expect(find.text('New Project'), findsNothing);
         expect(find.text('New Task'), findsOneWidget);
+        expect(find.text('New Recurring Task'), findsNothing);
       });
 
       testWidgets('private: the calendar and the flag only', (tester) async {
@@ -112,14 +113,18 @@ void main() {
       });
 
       for (final place in ['tech', 'tasko-web']) {
-        testWidgets('$place: assignee and proof, no repeat until F8', (
+        testWidgets('$place: assignee and proof; repeat in a lead’s division', (
           tester,
         ) async {
           await openSheet(tester, 'ana', place);
           for (final t in ['Due date', 'Priority', 'Assignee', 'Proof']) {
             expect(find.byTooltip(t), findsOneWidget, reason: t);
           }
-          expect(find.byTooltip('Repeat'), findsNothing);
+          // A division's leads make recurring tasks; a project has none (0024).
+          expect(
+            find.byTooltip('Repeat'),
+            place == 'tech' ? findsOneWidget : findsNothing,
+          );
           expect(find.text('Medium · Me'), findsOneWidget);
         });
       }
