@@ -342,6 +342,21 @@ void main() {
       );
     });
 
+    test(
+      'start keeps a task already ahead, with no second for its slot',
+      () async {
+        final api = fixtureApi(today: now, viewer: 'ana');
+        final id = api.idOf('recurring', 'rec-sprint-report');
+        await api.pauseRecurring(id);
+        final started = await api.startRecurring(id);
+        expect(
+          (started.status, started.runCount, started.nextRunAt),
+          (RecurringStatus.active, 2, DateTime(2026, 10, 10, 17)),
+        );
+        expect((await api.recurringTask(id)).occurrences, hasLength(2));
+      },
+    );
+
     test('the cron step: due schedules make their next task, once', () {
       final api = fixtureApi(today: now);
       expect(

@@ -1116,6 +1116,16 @@ class FixtureTasksApi implements TasksApi {
         'Only a paused recurring task can be started',
       );
     }
+    // Its latest task, still ahead, already is the upcoming one: no second
+    // task for its slot (as the API, found in the F8 demo).
+    final latest = _occurrencesOf(id).firstOrNull?.dueDate;
+    if (latest != null && !latest.isBefore(_now)) {
+      return _schedules[id] = s.copyWith(
+        status: RecurringStatus.active,
+        nextRunAt: () => latest,
+        pausedAt: () => null,
+      );
+    }
     final slot = firstSlot(s.rule, s.dueTime, _now);
     if (pastEnd(s.rule, slot, s.runCount)) {
       return _schedules[id] = s.copyWith(
