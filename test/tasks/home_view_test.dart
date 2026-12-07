@@ -92,7 +92,7 @@ void main() {
           reason: 'no division, no Private, no cancelled project (0033, 0029)',
         );
         expect(find.text('October 2026'), findsOneWidget);
-        for (final g in ['OVERDUE', 'TOMORROW', 'LATER']) {
+        for (final g in ['OVERDUE', 'TOMORROW']) {
           expect(find.text(g), findsOneWidget, reason: g);
         }
         expect(find.text('TODAY'), findsNWidgets(2)); // the button and group
@@ -100,6 +100,13 @@ void main() {
           'MY WORKBENCH',
           ...counts,
         ]);
+        // tech's recurring tasks (F8) fill the list: LATER is a scroll away.
+        await tester.scrollUntilVisible(
+          find.text('LATER'),
+          100,
+          scrollable: list(),
+        );
+        expect(find.text('LATER'), findsOneWidget);
       });
 
       testWidgets('days show rings: one arc per kind of task due (0021)', (
@@ -123,7 +130,7 @@ void main() {
       ) async {
         await pump(tester, theme);
         await tester.scrollUntilVisible(
-          find.text('Completed (4)'),
+          find.text('Completed (14)'),
           100,
           scrollable: list(),
         );
