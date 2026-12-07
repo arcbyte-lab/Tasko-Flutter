@@ -41,10 +41,19 @@ void main() {
     final api = fixtureApi(today: today);
     final tabs = await api.myTabs();
     final tech = await api.tasksFor(tabs.firstWhere((t) => t.name == 'tech'));
-    expect(tech.map((t) => t.name), [
+    expect(tech.map((t) => t.name).take(2), [
       'Renew SSL certificate',
       'Rotate server keys',
     ]);
+    // Then the occurrences of tech's recurring tasks (F8), all with no project.
+    expect(tech.skip(2).map((t) => t.name).toSet(), {
+      'Standup notes',
+      'Sprint report',
+      'Server backup check',
+      'Monthly invoice export',
+      'Old deploy checklist',
+      'Clean the shared drive',
+    });
     final private = await api.tasksFor(TaskTab.private);
     expect(private.map((t) => t.status), [
       TaskStatus.todo,

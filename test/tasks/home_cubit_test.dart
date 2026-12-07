@@ -90,7 +90,8 @@ void main() {
     final groups = {
       for (final s in cubit.state.sections) s.label: slugs(s.tasks).toSet(),
     };
-    expect(groups['OVERDUE'], {'web-overdue'});
+    // With tech's two overdue recurring tasks (F8, 0024).
+    expect(groups['OVERDUE'], {'web-overdue', 'occ-standup-4', 'occ-drive-2'});
     expect(groups['TODAY'], containsAll(['web-today', 'web-review']));
     expect(groups['TOMORROW'], containsAll(['web-tomorrow', 'web-to-review']));
     expect(
