@@ -154,6 +154,20 @@ void main() {
         await tester.pump(const Duration(seconds: 3)); // the toast goes
       });
 
+      testWidgets('edit: closing the rule sheet leaves no field focused, so '
+          'no keyboard (F8 demo)', (tester) async {
+        await open(tester, theme);
+        await tap(tester, find.byTooltip('Edit'));
+        await tap(tester, find.byType(TextFormField).first);
+        Iterable<EditableText> focused() => tester
+            .widgetList<EditableText>(find.byType(EditableText))
+            .where((e) => e.focusNode.hasFocus);
+        expect(focused(), hasLength(1), reason: 'the name, as in the demo');
+        await tap(tester, find.text('Every weekday · 09:00'));
+        await tap(tester, find.text('Cancel').last);
+        expect(focused(), isEmpty);
+      });
+
       testWidgets('recurring ! occurrence ! task-detail: the schedule chip, '
           'and back to it', (tester) async {
         await open(tester, theme);

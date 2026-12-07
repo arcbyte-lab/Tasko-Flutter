@@ -614,6 +614,17 @@ class _Occurrences extends StatelessWidget {
   }
 }
 
+/// Opens a sheet from edit with no field focused before or after: a closing
+/// sheet hands focus back to the last field a frame later, and with it the
+/// keyboard (found in the F8 demo).
+Future<T?> _noKeyboard<T>(Future<T?> Function() open) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  final v = await open();
+  await WidgetsBinding.instance.endOfFrame;
+  FocusManager.instance.primaryFocus?.unfocus();
+  return v;
+}
+
 /// Edit (frame `recurring ! detail ! edit`): the name, the rule (the rule
 /// sheet), priority, the assignee and proof sheets, the note; the change
 /// applies from the next task, so the list fades. Cancel or Save changes.
@@ -699,10 +710,12 @@ class _Edit extends StatelessWidget {
                     ),
                     rule: InkWell(
                       onTap: () async {
-                        final v = await showRuleSheet(
-                          context,
-                          rule: f.rule,
-                          time: f.dueTime,
+                        final v = await _noKeyboard(
+                          () => showRuleSheet(
+                            context,
+                            rule: f.rule,
+                            time: f.dueTime,
+                          ),
                         );
                         if (v == null) return;
                         form
@@ -730,9 +743,11 @@ class _Edit extends StatelessWidget {
                       children: [
                         InkWell(
                           onTap: () async {
-                            final p = await showPicker<Priority>(
-                              context,
-                              PriorityPicker(initial: f.priority),
+                            final p = await _noKeyboard(
+                              () => showPicker<Priority>(
+                                context,
+                                PriorityPicker(initial: f.priority),
+                              ),
                             );
                             if (p != null) form.setPriority(p);
                           },
@@ -766,19 +781,23 @@ class _Edit extends StatelessWidget {
                         _Chips(
                           schedule: shown,
                           onAssignee: () async {
-                            final m = await showPicker<Member>(
-                              context,
-                              AssigneePicker(
-                                members: f.members,
-                                initial: f.assignee,
+                            final m = await _noKeyboard(
+                              () => showPicker<Member>(
+                                context,
+                                AssigneePicker(
+                                  members: f.members,
+                                  initial: f.assignee,
+                                ),
                               ),
                             );
                             if (m != null) form.setAssignee(m.user.id);
                           },
                           onProof: () async {
-                            final v = await showPicker<({ProofKind? proof})>(
-                              context,
-                              ProofPicker(initial: f.proofRule),
+                            final v = await _noKeyboard(
+                              () => showPicker<({ProofKind? proof})>(
+                                context,
+                                ProofPicker(initial: f.proofRule),
+                              ),
                             );
                             if (v != null) form.setProofRule(v.proof);
                           },
