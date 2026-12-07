@@ -20,6 +20,7 @@ Future<Task?> showCreateTaskSheet(
   required TaskTab tab,
   required DateTime today,
   List<TaskTab>? tabs,
+  Repeat? repeat,
 }) => showModalBottomSheet<Task>(
   context: context,
   isScrollControlled: true,
@@ -31,7 +32,7 @@ Future<Task?> showCreateTaskSheet(
     borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
   ),
   builder: (_) => BlocProvider(
-    create: (_) => CreateTaskCubit(api, tab)..load(),
+    create: (_) => CreateTaskCubit(api, tab, repeat: repeat)..load(),
     child: _CreateTaskPanel(today: today, tabs: tabs),
   ),
 );
@@ -51,9 +52,8 @@ class _CreateTaskPanel extends StatelessWidget {
         state: state,
         today: today,
         isTeam: cubit.isTeam,
-        // Recurring is the schedule of 0024: hidden until F8 builds it
-        // (owner, 2026-12-04).
-        canRepeat: false,
+        // A division's leads make recurring tasks (0012, 0024).
+        canRepeat: canManageRepeats(state.tab),
         onTab: tabs == null
             ? null
             : () async {
@@ -103,6 +103,16 @@ class _CreateTaskPanel extends StatelessWidget {
           if (v != null) cubit.setProofRule(v.proof);
         },
         onDone: () async {
+          if (state.repeat != null) {
+            final made = await cubit.submitRecurring();
+            if (!context.mounted) return;
+            if (made != null) {
+              Navigator.pop(context);
+            } else if (cubit.state.failed) {
+              showToast(context, "Couldn't create the recurring task");
+            }
+            return;
+          }
           final task = await cubit.submit();
           if (!context.mounted) return;
           if (task != null) {
@@ -120,7 +130,7 @@ class _CreateTaskPanel extends StatelessWidget {
 /// division / project`): where it goes, the title and note, what is picked
 /// so far, then the icon row and Done. Private gets the calendar and flag
 /// only; a team task adds the assignee and proof; a division lead also gets
-/// repeat (0012). Until phase 6 (B56) repeat sets the rule on the task.
+/// repeat (0012): with a rule, Done makes a recurring task (F8, 0024).
 class CreateTaskForm extends StatelessWidget {
   const CreateTaskForm({
     super.key,
@@ -253,40 +263,49 @@ class CreateTaskForm extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(picked, style: TextStyle(fontSize: 12, color: c.textMuted)),
-            if (state.missingDue) ...[
-              const SizedBox(height: 4),
-              Text(
-                'a repeating task needs a due date',
-                style: TextStyle(fontSize: 12, color: c.tintRedText),
-              ),
-            ],
             const SizedBox(height: 8),
             Row(
               children: [
-                icon(
-                  Icons.calendar_today_outlined,
-                  'Due date',
-                  onDueDate,
-                  set: due != null,
+                // Five icons with their 48-px tap targets (a lead's team task)
+                // shrink a little on a narrow phone rather than overflow.
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      children: [
+                        icon(
+                          Icons.calendar_today_outlined,
+                          'Due date',
+                          onDueDate,
+                          set: due != null,
+                        ),
+                        if (canRepeat)
+                          icon(
+                            Icons.repeat,
+                            'Repeat',
+                            onRepeat,
+                            set: state.repeat != null,
+                          ),
+                        icon(
+                          Icons.flag_outlined,
+                          'Priority',
+                          onPriority,
+                          set: true,
+                        ),
+                        if (isTeam) ...[
+                          icon(
+                            Icons.person_outline,
+                            'Assignee',
+                            state.members.isEmpty ? null : onAssignee,
+                            set: assignee != null,
+                          ),
+                          icon(Icons.attach_file, 'Proof', onProof),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
-                if (canRepeat)
-                  icon(
-                    Icons.repeat,
-                    'Repeat',
-                    onRepeat,
-                    set: state.repeat != null,
-                  ),
-                icon(Icons.flag_outlined, 'Priority', onPriority, set: true),
-                if (isTeam) ...[
-                  icon(
-                    Icons.person_outline,
-                    'Assignee',
-                    state.members.isEmpty ? null : onAssignee,
-                    set: assignee != null,
-                  ),
-                  icon(Icons.attach_file, 'Proof', onProof),
-                ],
-                const Spacer(),
                 TextButton(
                   onPressed: state.canSubmit ? onDone : null,
                   child: Text(

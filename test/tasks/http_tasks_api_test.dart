@@ -159,29 +159,6 @@ void main() {
     });
   });
 
-  test('a repeat rule goes out and comes back; until is a plain day', () async {
-    const rule = {
-      'every': 2,
-      'unit': 'week',
-      'weekdays': [1, 4],
-      'until': '2026-12-31',
-      'count': null,
-    };
-    reply = (_) => http.Response(jsonEncode({..._row, 'repeat': rule}), 200);
-    final task = await api().updateTask(
-      _task.copyWith(
-        repeat: () => Repeat(
-          every: 2,
-          weekdays: const [1, 4],
-          until: DateTime(2026, 12, 31),
-        ),
-      ),
-    );
-    expect(jsonDecode(sent.single.body)['repeat'], rule);
-    expect(task.repeat!.unit, RepeatUnit.week);
-    expect(task.repeat!.until, DateTime(2026, 12, 31));
-  });
-
   test('an error carries the server message; 401 logs out', () async {
     reply = (_) => http.Response('Only the assignee can change this task', 403);
     await expectLater(
@@ -417,72 +394,104 @@ void main() {
   });
 
   test(
-    'reads repeating series and history, and deletes a series (0012)',
+    'reads and writes recurring tasks as v2-A24 sends them (0024)',
     () async {
-      final task = {..._row, 'seriesId': 3};
-      reply = (req) => switch (req.url.path) {
-        '/divisions/1/repeating' => http.Response(
-          jsonEncode([
-            {
-              'task': task,
-              'rule': {
-                'every': 1,
-                'unit': 'week',
-                'weekdays': [1],
-                'until': null,
-                'count': null,
-              },
-              'ended': true,
-              'recent': [
-                {
-                  'dueDate': '2026-10-05T02:00:00Z',
-                  'finishedAt': '2026-10-05T01:00:00Z',
-                  'onTime': true,
-                },
-                {
-                  'dueDate': '2026-09-28T02:00:00Z',
-                  'finishedAt': '2026-09-30T01:00:00Z',
-                  'onTime': false,
-                },
-              ],
-            },
-          ]),
-          200,
-        ),
-        '/series/3' when req.method == 'GET' => http.Response(
-          jsonEncode([
-            {
-              'task': task,
-              'finishedAt': null,
-              'onTime': null,
-              'proofUrl': null,
-            },
-            {
-              'task': task,
-              'finishedAt': '2026-10-05T01:00:00Z',
-              'onTime': true,
-              'proofUrl': 'https://example.com/p',
-            },
-          ]),
-          200,
-        ),
-        _ => http.Response('', 204),
+      final schedule = {
+        'id': 3,
+        'divisionId': 1,
+        'name': 'Standup notes',
+        'note': null,
+        'priority': 2,
+        'proofRule': 'link',
+        'creatorId': 2,
+        'assignee': {'id': 3, 'name': 'Budi'},
+        'rule': {
+          'frequency': 'weekly',
+          'every': 2,
+          'weekdays': [1, 4],
+          'dueTime': '09:00',
+          'endsOn': null,
+          'endsAfter': 6,
+        },
+        'status': 'notStarted',
+        'nextRunAt': '2026-10-12T02:00:00Z',
+        'runCount': 0,
+        'left': 6,
+        'pausedAt': null,
       };
-      final series = (await api().repeatingFor(
-        const TaskTab(TabKind.division, 1, 'tech'),
-      )).single;
-      expect(series.task.seriesId, 3);
-      expect(series.recent, [true, false]);
-      expect(series.rule.weekdays, [1]);
-      expect(series.ended, isTrue);
+      reply = (req) => switch ((req.method, req.url.path)) {
+        ('GET', '/divisions/1/recurring') => http.Response(
+          jsonEncode({
+            'canManage': true,
+            'schedules': [schedule],
+          }),
+          200,
+        ),
+        ('GET', '/recurring/3') => http.Response(
+          jsonEncode({
+            ...schedule,
+            'canManage': false,
+            'occurrences': [_row],
+          }),
+          200,
+        ),
+        ('DELETE', _) => http.Response('', 204),
+        _ => http.Response(jsonEncode({...schedule, 'status': 'paused'}), 200),
+      };
+      const tech = TaskTab(TabKind.division, 1, 'tech');
+      final list = await api().recurringFor(tech);
+      final s = list.schedules.single;
+      expect(list.canManage, isTrue);
+      expect(
+        (s.status, s.assigneeName, s.dueTime, s.left),
+        (RecurringStatus.notStarted, 'Budi', '09:00', 6),
+      );
+      expect((s.rule.unit, s.rule.every), (RepeatUnit.week, 2));
+      expect(s.rule.weekdays, [1, 4]);
+      expect(s.nextRunAt, DateTime.utc(2026, 10, 12, 2).toLocal());
 
-      final history = await api().seriesHistory(3);
-      expect(history.map((o) => o.onTime), [null, true]);
-      expect(history.last.proofUrl, 'https://example.com/p');
-      expect(history.last.finishedAt, DateTime.utc(2026, 10, 5, 1).toLocal());
+      final one = await api().recurringTask(3);
+      expect((one.canManage, one.occurrences.single.id), (false, _row['id']));
 
-      await api().deleteSeries(3);
-      expect((sent.last.method, sent.last.url.path), ('DELETE', '/series/3'));
+      await api().createRecurring(
+        tech,
+        name: 'Standup notes',
+        priority: Priority.medium,
+        rule: Repeat(
+          every: 2,
+          weekdays: const [1, 4],
+          until: DateTime(2026, 12, 31),
+        ),
+        dueTime: '09:00',
+        startsOn: DateTime(2026, 10, 12, 9),
+      );
+      expect(sent.last.url.path, '/divisions/1/recurring');
+      expect(jsonDecode(sent.last.body)['rule'], {
+        'frequency': 'weekly',
+        'every': 2,
+        'weekdays': [1, 4],
+        'dueTime': '09:00',
+        'endsOn': '2026-12-31',
+        'endsAfter': null,
+        'startsOn': '2026-10-12',
+      });
+
+      expect((await api().pauseRecurring(3)).status, RecurringStatus.paused);
+      await api().startRecurring(3);
+      await api().stopRecurring(3);
+      await api().updateRecurring(s);
+      await api().deleteRecurring(3);
+      expect(
+        [for (final r in sent.skip(3)) '${r.method} ${r.url.path}'],
+        [
+          'POST /recurring/3/pause',
+          'POST /recurring/3/start',
+          'POST /recurring/3/stop',
+          'PATCH /recurring/3',
+          'DELETE /recurring/3',
+        ],
+      );
+      expect(jsonDecode(sent[6].body)['rule']['endsAfter'], 6);
     },
   );
 

@@ -43,10 +43,7 @@ class CreateTaskState {
   /// The create was refused or didn't reach the server; the sheet stays.
   final bool failed;
 
-  /// A repeating task needs a due date: the rule steps from it.
-  bool get missingDue => repeat != null && dueDate == null;
-
-  bool get canSubmit => name.trim().isNotEmpty && !submitting && !missingDue;
+  bool get canSubmit => name.trim().isNotEmpty && !submitting;
 
   CreateTaskState copyWith({
     TaskTab? tab,
@@ -77,7 +74,9 @@ class CreateTaskState {
 
 /// The draft behind the create sheet. Submits once.
 class CreateTaskCubit extends Cubit<CreateTaskState> {
-  CreateTaskCubit(this._api, TaskTab tab) : super(CreateTaskState(tab: tab));
+  /// A [repeat] makes Done create a recurring task (F8, 0024).
+  CreateTaskCubit(this._api, TaskTab tab, {Repeat? repeat})
+    : super(CreateTaskState(tab: tab, repeat: repeat));
 
   final TasksApi _api;
 
@@ -133,7 +132,7 @@ class CreateTaskCubit extends Cubit<CreateTaskState> {
   /// Null needs no proof.
   void setProofRule(ProofKind? v) => emit(state.copyWith(proofRule: () => v));
 
-  /// Null stops it repeating.
+  /// A rule makes Done create a recurring task; null a one-off task.
   void setRepeat(Repeat? v) => emit(state.copyWith(repeat: () => v));
 
   /// Null when the title is blank, or the create failed: then
@@ -152,7 +151,34 @@ class CreateTaskCubit extends Cubit<CreateTaskState> {
         dueDate: state.dueDate,
         assigneeId: isTeam ? state.assignee?.user.id : null,
         proofRule: isTeam ? state.proofRule : null,
-        repeat: state.repeat,
+      );
+    } catch (_) {
+      emit(state.copyWith(submitting: false, failed: true));
+      return null;
+    }
+  }
+
+  /// With a rule set: creates the recurring task instead (0024). It starts on
+  /// the due date's day, at its time; with none, today at 09:00. Its first
+  /// task is on Home at once unless that day is later. Null as [submit].
+  Future<RecurringTask?> submitRecurring() async {
+    final rule = state.repeat;
+    if (rule == null || !state.canSubmit) return null;
+    emit(state.copyWith(submitting: true, failed: false));
+    final note = state.note.trim();
+    final due = state.dueDate;
+    String two(int n) => n.toString().padLeft(2, '0');
+    try {
+      return await _api.createRecurring(
+        tab,
+        name: state.name.trim(),
+        note: note.isEmpty ? null : note,
+        priority: state.priority,
+        proofRule: state.proofRule,
+        assigneeId: state.assignee?.user.id,
+        rule: rule,
+        dueTime: due == null ? '09:00' : '${two(due.hour)}:${two(due.minute)}',
+        startsOn: due,
       );
     } catch (_) {
       emit(state.copyWith(submitting: false, failed: true));
