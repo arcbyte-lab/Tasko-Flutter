@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'models.dart';
+import 'recurring_rules.dart' show timeOf;
 import 'tasks_api.dart';
 
 class CreateTaskState {
@@ -167,7 +168,6 @@ class CreateTaskCubit extends Cubit<CreateTaskState> {
     emit(state.copyWith(submitting: true, failed: false));
     final note = state.note.trim();
     final due = state.dueDate;
-    String two(int n) => n.toString().padLeft(2, '0');
     try {
       return await _api.createRecurring(
         tab,
@@ -177,7 +177,7 @@ class CreateTaskCubit extends Cubit<CreateTaskState> {
         proofRule: state.proofRule,
         assigneeId: state.assignee?.user.id,
         rule: rule,
-        dueTime: due == null ? '09:00' : '${two(due.hour)}:${two(due.minute)}',
+        dueTime: timeOf(due),
         startsOn: due,
       );
     } catch (_) {

@@ -9,11 +9,14 @@ import '../task_rules.dart';
 import '../tasks_api.dart';
 import '../widgets/pickers.dart';
 import '../widgets/task_badges.dart';
-import 'repeat_screen.dart';
+import '../recurring_rules.dart';
+import 'rule_sheet.dart';
 
 /// Opens the create sheet for [tab]. Resolves to the new task, or null when
 /// the sheet is dismissed. Given [tabs] (from "my tasks", decision 0017), a
-/// chip lets the user pick which of them it goes in.
+/// chip lets the user pick which of them it goes in. Given a [repeat], it is
+/// the create-recurring sheet (frame `recurring ! create-recurring-sheet`):
+/// no calendar, and Done makes a recurring task.
 Future<Task?> showCreateTaskSheet(
   BuildContext context, {
   required TasksApi api,
@@ -33,16 +36,25 @@ Future<Task?> showCreateTaskSheet(
   ),
   builder: (_) => BlocProvider(
     create: (_) => CreateTaskCubit(api, tab, repeat: repeat)..load(),
-    child: _CreateTaskPanel(today: today, tabs: tabs),
+    child: _CreateTaskPanel(
+      today: today,
+      tabs: tabs,
+      recurring: repeat != null,
+    ),
   ),
 );
 
 /// Wires [CreateTaskForm] to the cubit and opens the pickers.
 class _CreateTaskPanel extends StatelessWidget {
-  const _CreateTaskPanel({required this.today, this.tabs});
+  const _CreateTaskPanel({
+    required this.today,
+    this.tabs,
+    this.recurring = false,
+  });
 
   final DateTime today;
   final List<TaskTab>? tabs;
+  final bool recurring;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +64,7 @@ class _CreateTaskPanel extends StatelessWidget {
         state: state,
         today: today,
         isTeam: cubit.isTeam,
+        recurring: recurring,
         // A division's leads make recurring tasks (0012, 0024).
         canRepeat: canManageRepeats(state.tab),
         onTab: tabs == null
@@ -87,13 +100,20 @@ class _CreateTaskPanel extends StatelessWidget {
           if (v != null) cubit.setAssignee(v);
         },
         onRepeat: () async {
-          // Until a due date is picked, the rule starts from today.
-          final v = await openRepeatScreen(
+          // The rule starts from the due date, or today; its time and, for a
+          // monthly rule, its day become the first task's date.
+          final from = state.dueDate ?? today;
+          final v = await showRuleSheet(
             context,
-            initial: state.repeat,
-            due: state.dueDate ?? today,
+            rule: state.repeat ?? Repeat(weekdays: [from.weekday]),
+            time: timeOf(state.dueDate),
+            day: from.day,
           );
-          if (v != null) cubit.setRepeat(v.$1);
+          if (v == null) return;
+          cubit.setRepeat(v.rule);
+          final [h, m] = v.time.split(':').map(int.parse).toList();
+          final day = v.day == null ? from : nextDayOfMonth(v.day!, today);
+          cubit.setDueDate(DateTime(day.year, day.month, day.day, h, m));
         },
         onProof: () async {
           final v = await showPicker<({ProofKind? proof})>(
@@ -137,6 +157,7 @@ class CreateTaskForm extends StatelessWidget {
     required this.state,
     required this.today,
     required this.isTeam,
+    this.recurring = false,
     this.canRepeat = false,
     this.onTab,
     required this.onName,
@@ -152,6 +173,9 @@ class CreateTaskForm extends StatelessWidget {
   final CreateTaskState state;
   final DateTime today;
   final bool isTeam;
+
+  /// The create-recurring sheet: no calendar, "New recurring task".
+  final bool recurring;
   final bool canRepeat;
 
   /// Picks the tab; null shows where it goes without a picker.
@@ -178,7 +202,6 @@ class CreateTaskForm extends StatelessWidget {
     final picked = [
       if (due != null)
         '${shortDate(due, today)}, ${formatTime(TimeOfDay.fromDateTime(due))}',
-      if (state.repeat case final r?) repeatSummary(r, today),
       PriorityBadge.label(state.priority),
       if (isTeam && assignee != null) isMe ? 'Me' : assignee.user.name,
     ].join(' · ');
@@ -246,7 +269,7 @@ class CreateTaskForm extends StatelessWidget {
                 color: c.textStrong,
               ),
               decoration: InputDecoration.collapsed(
-                hintText: 'New task',
+                hintText: recurring ? 'New recurring task' : 'New task',
                 hintStyle: TextStyle(color: c.textMuted),
               ),
             ),
@@ -262,7 +285,17 @@ class CreateTaskForm extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            Text(picked, style: TextStyle(fontSize: 12, color: c.textMuted)),
+            // With a rule, the frame's blue line opens the rule sheet.
+            if (state.repeat case final r?)
+              InkWell(
+                onTap: onRepeat,
+                child: Text(
+                  ruleSummary(r, timeOf(due), today),
+                  style: TextStyle(fontSize: 13, color: c.tintBlueText),
+                ),
+              )
+            else
+              Text(picked, style: TextStyle(fontSize: 12, color: c.textMuted)),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -274,12 +307,13 @@ class CreateTaskForm extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: Row(
                       children: [
-                        icon(
-                          Icons.calendar_today_outlined,
-                          'Due date',
-                          onDueDate,
-                          set: due != null,
-                        ),
+                        if (!recurring)
+                          icon(
+                            Icons.calendar_today_outlined,
+                            'Due date',
+                            onDueDate,
+                            set: due != null,
+                          ),
                         if (canRepeat)
                           icon(
                             Icons.repeat,

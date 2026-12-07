@@ -10,6 +10,7 @@ import 'package:tasko/tasks/home_cubit.dart';
 import 'package:tasko/tasks/screens/discussion_screen.dart';
 import 'package:tasko/tasks/screens/home_panel.dart';
 import 'package:tasko/tasks/screens/media_screen.dart';
+import 'package:tasko/tasks/screens/recurring_screen.dart';
 import 'package:tasko/tasks/tasks_api.dart';
 
 void main() {
@@ -58,7 +59,7 @@ void main() {
   testWidgets('each item opens its tab', (tester) async {
     await pump(tester);
     for (final (tip, shows) in [
-      ('Recurring', find.text('Recurring is not built yet')),
+      ('Recurring', find.byType(RecurringTab)),
       ('Media', find.byType(MediaTab)),
       ('Discussion', find.byType(DiscussionListView)),
       ('Account', find.text('Appearance')),

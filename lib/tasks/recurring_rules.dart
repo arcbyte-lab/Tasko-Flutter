@@ -110,41 +110,64 @@ String endsLabel(Repeat r, DateTime now) => r.count != null
 String ruleSentence(Repeat r, String time) =>
     'Creates a new task ${everyLabel(r).replaceFirst('E', 'e')} at $time.';
 
-/// A list row's last words: "next Thu, Oct 8", "3 left", "until Mar 1",
-/// "starts Tue, Jan 5", "paused", "ended Sep 30" (or "ended").
-String scheduleNote(RecurringTask s, DateTime now) => switch (s.status) {
-  RecurringStatus.ended =>
-    s.rule.until == null ? 'ended' : 'ended ${shortDate(s.rule.until!, now)}',
-  RecurringStatus.paused => 'paused',
-  RecurringStatus.notStarted => 'starts ${dayLabel(s.nextRunAt!, now)}',
-  RecurringStatus.active when s.left != null => '${s.left} left',
-  RecurringStatus.active when s.rule.until != null =>
-    'until ${shortDate(s.rule.until!, now)}',
-  RecurringStatus.active =>
-    s.nextRunAt == null ? '' : 'next ${dayLabel(s.nextRunAt!, now)}',
-};
-
-/// A list row: "Dimas · Every weekday · next Thu, Oct 8".
+/// A list row's subtitle (frame `recurring ! setup-list ! schedule-rows`):
+/// "Dimas · Every weekday · next Thu, Oct 8", "Budi · Every week on Mon ·
+/// next Mon, Oct 12 · 3 left", "Ana · Every month · next Sat, Oct 31 ·
+/// until Mar 1", "Eka · Every 2 weeks on Fri · paused since Oct 5", "Citra
+/// · Every 3 months · starts Tue, Jan 5", "Eka · Every week on Wed · ended
+/// Sep 30".
 String scheduleLine(RecurringTask s, DateTime now) => [
   ?s.assigneeName,
   everyLabel(s.rule),
-  scheduleNote(s, now),
-].where((p) => p.isNotEmpty).join(' · ');
+  ...switch (s.status) {
+    RecurringStatus.ended => [
+      s.rule.until == null ? 'ended' : 'ended ${shortDate(s.rule.until!, now)}',
+    ],
+    RecurringStatus.paused => [
+      s.pausedAt == null
+          ? 'paused'
+          : 'paused since ${shortDate(s.pausedAt!, now)}',
+    ],
+    RecurringStatus.notStarted => [
+      if (s.nextRunAt != null) 'starts ${dayLabel(s.nextRunAt!, now)}',
+    ],
+    RecurringStatus.active => [
+      if (upcoming(s, now) case final next?) 'next ${dayLabel(next, now)}',
+      if (s.left != null) '${s.left} left',
+      if (s.rule.until != null) 'until ${shortDate(s.rule.until!, now)}',
+    ],
+  },
+].join(' · ');
 
-/// A row's right side: "5 tasks", "Not started", "Paused" or "Ended".
-String scheduleBadge(RecurringTask s) => switch (s.status) {
-  RecurringStatus.notStarted => 'Not started',
-  RecurringStatus.paused => 'Paused',
-  RecurringStatus.ended => 'Ended',
-  RecurringStatus.active =>
-    '${s.runCount} ${s.runCount == 1 ? 'task' : 'tasks'}',
-};
-
-/// "5 ACTIVE · 1 ENDED": every schedule not ended counts as active.
-String scheduleCounts(List<RecurringTask> list) {
-  final ended = list.where((s) => s.status == RecurringStatus.ended).length;
-  return '${list.length - ended} ACTIVE · $ended ENDED';
+/// When the next task is due: the latest one while it is still ahead,
+/// else the slot after it, where the next task will fall (no catch-up).
+DateTime? upcoming(RecurringTask s, DateTime now) {
+  final latest = s.nextRunAt;
+  if (latest == null || !latest.isBefore(now)) return latest;
+  return nextSlot(s.rule, s.dueTime, latest, now);
 }
+
+/// A row's count: "5 tasks", "1 task", or "Not started".
+String scheduleCount(RecurringTask s) => s.status == RecurringStatus.notStarted
+    ? 'Not started'
+    : '${s.runCount} ${s.runCount == 1 ? 'task' : 'tasks'}';
+
+/// The list's summary: "4 RUNNING · 1 PAUSED · 1 ENDED". Not started counts
+/// as running, as its badge reads; a zero paused or ended is left out.
+String scheduleCounts(List<RecurringTask> list) {
+  int count(RecurringStatus s) => list.where((x) => x.status == s).length;
+  final paused = count(RecurringStatus.paused);
+  final ended = count(RecurringStatus.ended);
+  return [
+    '${list.length - paused - ended} RUNNING',
+    if (paused > 0) '$paused PAUSED',
+    if (ended > 0) '$ended ENDED',
+  ].join(' · ');
+}
+
+/// The create sheet's blue line: "Every week on Mon · 09:00 · never ends".
+String ruleSummary(Repeat r, String time, DateTime now) =>
+    '${everyLabel(r)} · $time · ${endsLabel(r, now)}';
 
 /// The delete confirm (0024): "Its 1 waiting task is deleted too. The 4
 /// finished tasks are kept. This can't be undone."
@@ -160,4 +183,20 @@ String deleteConfirm(List<Task> occurrences) {
       'The ${tasks(kept, kept == done ? 'finished' : 'other')} ${kept == 1 ? 'is' : 'are'} kept.',
     "This can't be undone.",
   ].join(' ');
+}
+
+/// "HH:MM" of [d]; 09:00 with none, the frames' default.
+String timeOf(DateTime? d) => d == null
+    ? '09:00'
+    : '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+/// The next date on or after [today] that falls on [day] of its month,
+/// clamped to a short month's last day.
+DateTime nextDayOfMonth(int day, DateTime today) {
+  DateTime on(int y, int m) =>
+      DateTime(y, m, day.clamp(1, DateTime(y, m + 1, 0).day));
+  final d = on(today.year, today.month);
+  return d.isBefore(DateTime(today.year, today.month, today.day))
+      ? on(today.year, today.month + 1)
+      : d;
 }

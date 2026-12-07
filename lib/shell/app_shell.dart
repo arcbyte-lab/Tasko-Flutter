@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../account/account_tab.dart';
-import '../core/theme/app_colors.dart';
 import '../tasks/home_cubit.dart';
 import '../tasks/screens/discussion_screen.dart';
 import '../tasks/screens/home_panel.dart';
 import '../tasks/screens/media_screen.dart';
+import '../tasks/screens/recurring_screen.dart';
 import 'nav_bar.dart';
 
 /// The v2 app shell (B32): one page per tab under the nav bar. Home opens
@@ -42,34 +42,13 @@ class _AppShellState extends State<AppShell> {
           user: user,
           tabs: tabs,
         ),
-        // Built in its own phase: Recurring (6).
-        final tab => _NotYet(tab),
+        NavTab.recurring => const RecurringTab(),
       },
       bottomNavigationBar: NavBar(
         active: _tab,
         initial: user?.name.characters.firstOrNull?.toUpperCase() ?? '',
         unreadChats: unreadChats,
         onSelect: (tab) => setState(() => _tab = tab),
-      ),
-    );
-  }
-}
-
-class _NotYet extends StatelessWidget {
-  const _NotYet(this.tab);
-
-  final NavTab tab;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return ColoredBox(
-      color: c.surfaceBase,
-      child: Center(
-        child: Text(
-          '${tab.label} is not built yet',
-          style: TextStyle(fontSize: 15, color: c.textMuted),
-        ),
       ),
     );
   }

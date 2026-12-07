@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_colors.dart';
 import '../models.dart';
 
 /// The priority and status badges of the task row (hifi H1, the pen file's
@@ -218,6 +219,42 @@ class StatusBadge extends StatelessWidget {
       border: l.border,
       text: l.text,
       dot: l.dot,
+    );
+  }
+}
+
+/// A recurring task's state (frame component `recurring ! badge ! state`):
+/// Running (not started too), Paused or Ended, in the theme's blue, amber
+/// and slate tints.
+class RecurringBadge extends StatelessWidget {
+  const RecurringBadge(this.status, {super.key});
+
+  final RecurringStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final (label, fill, border, text) = switch (status) {
+      RecurringStatus.paused => (
+        'Paused',
+        c.tintAmberBg,
+        c.tintAmberBorder,
+        c.tintAmberText,
+      ),
+      RecurringStatus.ended => (
+        'Ended',
+        c.tintSlateBg,
+        c.tintSlateBorder,
+        c.tintSlateText,
+      ),
+      _ => ('Running', c.tintBlueBg, c.tintBlueBorder, c.tintBlueText),
+    };
+    return _Badge(
+      label: label,
+      fill: fill,
+      border: border,
+      text: text,
+      dot: text,
     );
   }
 }

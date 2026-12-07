@@ -125,37 +125,49 @@ void main() {
         scheduleLine(s(weekdays, next: DateTime(2026, 10, 8, 9)), now),
         'Dimas · Every weekday · next Thu, Oct 8',
       );
-      expect(scheduleNote(s(const Repeat(count: 6), runs: 3), now), '3 left');
-      expect(
-        scheduleNote(s(Repeat(until: DateTime(2027, 3, 1))), now),
-        'until Mar 1, 2027',
-      );
-      expect(
-        scheduleNote(
+      final line = [
+        for (final x in [
+          s(
+            const Repeat(weekdays: [1], count: 6),
+            next: DateTime(2026, 10, 12, 9),
+            runs: 3,
+          ),
+          s(
+            Repeat(unit: RepeatUnit.month, until: DateTime(2027, 3, 1)),
+            next: DateTime(2026, 10, 31, 9),
+          ),
           s(
             weekdays,
             status: RecurringStatus.notStarted,
             next: DateTime(2027, 1, 5, 9),
             runs: 0,
           ),
-          now,
-        ),
-        'starts Tue, Jan 5, 2027',
-      );
-      expect(
-        scheduleNote(
           s(
-            Repeat(until: DateTime(2026, 9, 30)),
+            const Repeat(every: 2, weekdays: [5]),
+            status: RecurringStatus.paused,
+          ),
+          s(
+            Repeat(weekdays: const [3], until: DateTime(2026, 9, 30)),
             status: RecurringStatus.ended,
           ),
-          now,
-        ),
-        'ended Sep 30',
-      );
+        ])
+          scheduleLine(x, now),
+      ];
+      expect(line, [
+        'Dimas · Every week on Mon · next Mon, Oct 12 · 3 left',
+        'Dimas · Every month · next Sat, Oct 31 · until Mar 1, 2027',
+        'Dimas · Every weekday · starts Tue, Jan 5, 2027',
+        'Dimas · Every 2 weeks on Fri · paused',
+        'Dimas · Every week on Wed · ended Sep 30',
+      ]);
       expect(endsLabel(const Repeat(), now), 'never ends');
-      expect(scheduleBadge(s(weekdays)), '5 tasks');
       expect(
-        scheduleBadge(s(weekdays, status: RecurringStatus.notStarted, runs: 0)),
+        ruleSummary(const Repeat(weekdays: [1]), '09:00', now),
+        'Every week on Mon · 09:00 · never ends',
+      );
+      expect(scheduleCount(s(weekdays)), '5 tasks');
+      expect(
+        scheduleCount(s(weekdays, status: RecurringStatus.notStarted, runs: 0)),
         'Not started',
       );
     });
@@ -181,7 +193,10 @@ void main() {
           list.schedules.map((s) => s.status).toSet(),
           RecurringStatus.values.toSet(),
         );
-        expect(scheduleCounts(list.schedules), '6 ACTIVE · 1 ENDED');
+        expect(
+          scheduleCounts(list.schedules),
+          '5 RUNNING · 1 PAUSED · 1 ENDED',
+        );
         final backup = list.schedules[1];
         expect((backup.left, backup.nextRunAt), (3, DateTime(2026, 10, 7, 9)));
         expect(
@@ -346,7 +361,7 @@ void main() {
       final cubit = RecurringListCubit(api, await tech(api));
       expect(cubit.state.loading, isTrue);
       await cubit.load();
-      expect(cubit.state.counts, '6 ACTIVE · 1 ENDED');
+      expect(cubit.state.counts, '5 RUNNING · 1 PAUSED · 1 ENDED');
       final outside = RecurringListCubit(
         api,
         const TaskTab(TabKind.division, 2, 'ops'),

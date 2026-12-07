@@ -14,7 +14,7 @@ class RecurringListState {
 
   bool get loading => list == null && !failed;
 
-  /// "5 ACTIVE · 1 ENDED".
+  /// "4 RUNNING · 1 PAUSED · 1 ENDED".
   String get counts => scheduleCounts(list?.schedules ?? const []);
 }
 
