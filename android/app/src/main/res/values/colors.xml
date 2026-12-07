@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- neutral/900, the dark surface/base: background of the adaptive app icon -->
+    <color name="ic_launcher_background">#131313</color>
+</resources>
