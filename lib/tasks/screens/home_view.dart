@@ -823,7 +823,9 @@ class WorkbenchView extends StatelessWidget {
         if (!popped) onBack();
       },
       child: Material(
-        color: c.surfaceBase,
+        // Pure black (white in light), as the task detail it opens (owner,
+        // 2026-12-07).
+        color: c.surfacePure,
         child: SafeArea(
           bottom: false,
           child: Column(
