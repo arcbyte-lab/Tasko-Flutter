@@ -5,10 +5,18 @@ import '../core/theme/app_colors.dart';
 /// A detail page meta chip (`chip ! assignee`, `chip ! proof`): an outlined
 /// pill with a leading avatar or icon (v2-B5).
 class MetaChip extends StatelessWidget {
-  const MetaChip({super.key, required this.leading, required this.label});
+  const MetaChip({
+    super.key,
+    required this.leading,
+    required this.label,
+    this.color,
+  });
 
   final Widget leading;
   final String label;
+
+  /// The label's colour; strong text by default.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +38,7 @@ class MetaChip extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, color: c.textStrong),
+              style: TextStyle(fontSize: 13, color: color ?? c.textStrong),
             ),
           ),
         ],

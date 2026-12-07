@@ -17,6 +17,7 @@ import '../../widgets/round_button.dart';
 import '../../widgets/task_checkbox.dart';
 import '../../widgets/user_avatar.dart';
 import 'task_detail_parts.dart';
+import 'recurring_detail_page.dart';
 import 'task_sheets.dart';
 import 'task_edit_parts.dart';
 import '../http_tasks_api.dart' show ApiException;
@@ -122,6 +123,14 @@ class _TaskDetailRoute extends StatelessWidget {
           onEditSubtask: (sub, name, who) =>
               cubit.editSubtask(sub, name, assignee: who),
           onDeleteSubtask: cubit.deleteSubtask,
+          onOpenRecurring: (r) => openRecurringDetail(
+            context,
+            api: api,
+            id: r.id,
+            place: state.detail!.tab.name,
+            today: today,
+            from: (task.code ?? task.name).toUpperCase(),
+          ).then((_) => cubit.load()),
           onOpenSubtask: (sub) => openTaskDetail(
             context,
             api: api,
@@ -171,6 +180,7 @@ class TaskDetailPage extends StatelessWidget {
     required this.onEditSubtask,
     required this.onDeleteSubtask,
     required this.onOpenSubtask,
+    this.onOpenRecurring,
     required this.onStartWorking,
     required this.onMarkDone,
     required this.onSubmitProof,
@@ -195,6 +205,9 @@ class TaskDetailPage extends StatelessWidget {
   final void Function(Task sub, String name, Member? assignee) onEditSubtask;
   final ValueChanged<Task> onDeleteSubtask;
   final ValueChanged<Task> onOpenSubtask;
+
+  /// Opens the schedule an occurrence came from (F8).
+  final ValueChanged<RecurringTask>? onOpenRecurring;
   final VoidCallback onStartWorking;
   final VoidCallback onMarkDone;
   final VoidCallback onSubmitProof;
@@ -227,6 +240,7 @@ class TaskDetailPage extends StatelessWidget {
             onEditSubtask: onEditSubtask,
             onDeleteSubtask: onDeleteSubtask,
             onOpenSubtask: onOpenSubtask,
+            onOpenRecurring: onOpenRecurring,
           );
     return Scaffold(
       backgroundColor: c.surfacePure,
@@ -387,6 +401,7 @@ class _Body extends StatelessWidget {
     required this.onEditSubtask,
     required this.onDeleteSubtask,
     required this.onOpenSubtask,
+    this.onOpenRecurring,
   });
 
   final TaskDetailState state;
@@ -396,6 +411,9 @@ class _Body extends StatelessWidget {
   final void Function(Task sub, String name, Member? assignee) onEditSubtask;
   final ValueChanged<Task> onDeleteSubtask;
   final ValueChanged<Task> onOpenSubtask;
+
+  /// Opens the schedule an occurrence came from (F8).
+  final ValueChanged<RecurringTask>? onOpenRecurring;
 
   @override
   Widget build(BuildContext context) {
@@ -514,6 +532,20 @@ class _Body extends StatelessWidget {
                   color: c.iconDefault,
                 ),
                 label: 'Proof: ${proof.label}',
+              ),
+            // An occurrence names its schedule (frame `recurring ! occurrence
+            // ! task-detail`), and opens it.
+            if (detail.recurring case final r?)
+              GestureDetector(
+                onTap: onOpenRecurring == null
+                    ? null
+                    : () => onOpenRecurring!(r),
+                child: MetaChip(
+                  key: const Key('recurring-chip'),
+                  leading: Icon(Icons.repeat, size: 16, color: c.tintBlueText),
+                  label: r.name,
+                  color: c.tintBlueText,
+                ),
               ),
           ],
         ),

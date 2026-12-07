@@ -11,19 +11,17 @@ import '../tasks_api.dart';
 import '../widgets/create_menu.dart';
 import '../widgets/task_badges.dart';
 import 'create_task_sheet.dart';
+import 'recurring_detail_page.dart';
 
 /// The Recurring tab (F8, frame `recurring ! setup-list ! schedule-rows`):
 /// the viewer's division's recurring tasks. Every member reads the list; a
 /// lead gets New Recurring Task in the create ring (0012; owner, 2026-12-07).
 /// The viewer is in one division (0039).
 class RecurringTab extends StatefulWidget {
-  const RecurringTab({super.key, this.now, this.onOpen});
+  const RecurringTab({super.key, this.now});
 
   /// For tests; the clock otherwise.
   final DateTime? now;
-
-  /// Opens one schedule (v2-B34); null leaves the rows inert.
-  final ValueChanged<RecurringTask>? onOpen;
 
   @override
   State<RecurringTab> createState() => _RecurringTabState();
@@ -73,7 +71,6 @@ class _RecurringTabState extends State<RecurringTab> {
                 division: division,
                 me: who.me,
                 now: widget.now ?? DateTime.now(),
-                onOpen: widget.onOpen,
               ),
             );
           },
@@ -84,17 +81,11 @@ class _RecurringTabState extends State<RecurringTab> {
 }
 
 class _List extends StatelessWidget {
-  const _List({
-    required this.division,
-    required this.me,
-    required this.now,
-    this.onOpen,
-  });
+  const _List({required this.division, required this.me, required this.now});
 
   final TaskTab division;
   final User me;
   final DateTime now;
-  final ValueChanged<RecurringTask>? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -158,7 +149,16 @@ class _List extends StatelessWidget {
                       s,
                       now: now,
                       mine: s.assigneeId == me.id,
-                      onTap: onOpen == null ? null : () => onOpen!(s),
+                      onTap: () async {
+                        await openRecurringDetail(
+                          context,
+                          api: context.read<TasksApi>(),
+                          id: s.id,
+                          place: division.name,
+                          today: now,
+                        );
+                        await cubit.load();
+                      },
                     ),
                 ],
               ),
