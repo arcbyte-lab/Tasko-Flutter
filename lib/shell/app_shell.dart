@@ -47,6 +47,7 @@ class _AppShellState extends State<AppShell> {
       bottomNavigationBar: NavBar(
         active: _tab,
         initial: user?.name.characters.firstOrNull?.toUpperCase() ?? '',
+        photo: user?.avatar,
         unreadChats: unreadChats,
         onSelect: (tab) => setState(() => _tab = tab),
       ),

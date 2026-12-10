@@ -345,7 +345,7 @@ class User {
   final int id;
   final String name;
 
-  /// The picture's key, or null for the initial.
+  /// A signed link to the user's photo (v2-A10), or null for the initial.
   final String? avatar;
 
   /// `users.email`. Only loaded for the viewer.
@@ -429,6 +429,9 @@ enum ProofReview { waiting, approved, rejected }
 
 /// The largest proof the server takes (v2-A18): checked before sending.
 const proofMaxBytes = 10 * 1024 * 1024;
+
+/// The largest profile photo the server takes (v2-A10).
+const photoMaxBytes = 5 * 1024 * 1024;
 
 /// A picked photo or file, sent as an Image or File task's proof (v2-B24).
 class ProofUpload {

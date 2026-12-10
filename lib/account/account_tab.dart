@@ -62,6 +62,11 @@ class _AccountTabState extends State<AccountTab> {
               },
               // Every login ended on the server (0039): back to login.
               onEmailChanged: context.read<SessionCubit>().emailChanged,
+              // The nav bar's avatar follows at once; the page stays.
+              onPhotoChanged: (user) {
+                context.read<SessionCubit>().userChanged(user);
+                context.read<HomeCubit>().userChanged(user);
+              },
             ),
             child: EditProfilePage(role: roleLabel(widget.tabs), onBack: back),
           ),

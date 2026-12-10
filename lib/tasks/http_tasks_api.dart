@@ -146,6 +146,10 @@ class HttpTasksApi implements TasksApi {
   );
 
   @override
+  Future<User> uploadAvatar(List<int> bytes) async =>
+      _user(await _send('PUT', '/me/avatar', bytes));
+
+  @override
   Future<Task> uploadProof(Task task, ProofUpload file) async => _task(
     await _send(
       'POST',
