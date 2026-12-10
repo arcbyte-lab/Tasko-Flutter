@@ -57,17 +57,62 @@ void main() {
       );
     });
 
-    test('a link stands in for an Image proof until uploads', () async {
-      final (c, _) = await open('budi', 'web-needs-proof');
-      expect(c.state.linkStandsIn, isTrue);
-      await c.submitProof('https://drive.example.com/shots');
-      expect(c.state.task.status, TaskStatus.review);
-      expect(c.state.detail!.proofs.first.kind, ProofKind.link);
-      expect(c.state.detail!.proofs.first.review, ProofReview.waiting);
+    // v2-B24: an Image or File task's proof is uploaded, not a link.
+    test('an Image task uploads a photo, a File task any file', () async {
+      final (img, _) = await open('budi', 'web-needs-proof');
+      expect(img.state.needsUpload, isTrue);
+      await img.submitProofFile(
+        const ProofUpload(name: 'shot.png', bytes: [1, 2, 3]),
+      );
+      expect(img.state.task.status, TaskStatus.review);
+      final p = img.state.detail!.proofs.first;
       expect(
-        (await open('budi', 'web-resubmitted')).$1.state.linkStandsIn,
+        (p.kind, p.fileName, p.size, p.review),
+        (ProofKind.image, 'shot.png', 3, ProofReview.waiting),
+      );
+
+      final (file, _) = await open('ana', 'web-self-review');
+      await file.submitProofFile(
+        const ProofUpload(name: 'report.csv', bytes: [4, 5]),
+      );
+      expect(file.state.task.status, TaskStatus.review);
+      expect(file.state.detail!.proofs.first.kind, ProofKind.file);
+      expect(
+        (await open('budi', 'web-resubmitted')).$1.state.needsUpload,
         isFalse,
       );
+    });
+
+    test('one over 10 MB is refused before sending', () async {
+      final a = _Uploads(fixtureJson(), today: today, viewer: 'budi');
+      final c = TaskDetailCubit(a, a.taskOf('web-needs-proof'));
+      await c.load();
+      final big = ProofUpload(
+        name: 'big.png',
+        bytes: List.filled(proofMaxBytes + 1, 0),
+      );
+      await expectLater(c.submitProofFile(big), throwsA(isA<ProofTooLarge>()));
+      expect(a.sent, 0);
+      expect(c.state.task.status, TaskStatus.inProgress);
+    });
+
+    test('a failed upload keeps the task as it was', () async {
+      final a = _Uploads(
+        fixtureJson(),
+        today: today,
+        viewer: 'budi',
+        fail: true,
+      );
+      final c = TaskDetailCubit(a, a.taskOf('web-needs-proof'));
+      await c.load();
+      final before = c.state.detail!.proofs.length;
+      await expectLater(
+        c.submitProofFile(const ProofUpload(name: 'x.png', bytes: [1])),
+        refused(415),
+      );
+      expect(a.sent, 1);
+      expect(c.state.task.status, TaskStatus.inProgress);
+      expect(c.state.detail!.proofs, hasLength(before));
     });
   });
 
@@ -310,4 +355,22 @@ void main() {
       refused(409),
     );
   });
+}
+
+/// Counts uploads; with [fail], the server refuses them.
+class _Uploads extends FixtureTasksApi {
+  _Uploads(super.json, {required super.today, super.viewer, this.fail = false})
+    : super.fromJson();
+
+  final bool fail;
+  int sent = 0;
+
+  @override
+  Future<Task> uploadProof(Task task, ProofUpload file) async {
+    sent++;
+    if (fail) {
+      throw const ApiException(415, "This task's proof must be a JPG or PNG");
+    }
+    return super.uploadProof(task, file);
+  }
 }

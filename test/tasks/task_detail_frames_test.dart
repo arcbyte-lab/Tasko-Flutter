@@ -73,11 +73,13 @@ void main() {
         expect(find.text('Sent the new link'), findsOneWidget);
       });
 
-      testWidgets('an Image task asks for a link to the image', (tester) async {
-        await open(tester, theme, 'budi', 'web-needs-proof');
+      // An Image or File task picks from the phone instead (v2-B24); the
+      // picker is native, so the cubit tests cover it.
+      testWidgets('a Link task asks for a link', (tester) async {
+        await open(tester, theme, 'budi', 'web-sub-link');
         await tester.tap(find.text('Submit proof'));
         await tester.pumpAndSettle();
-        expect(find.textContaining('link to the image'), findsWidgets);
+        expect(find.textContaining('link'), findsWidgets);
         bool sendable() =>
             tester
                 .widget<FilledButton>(
@@ -96,7 +98,7 @@ void main() {
         await tester.pump();
         await tester.tap(find.text('send for review'));
         await tester.pumpAndSettle();
-        expect(api.taskOf('web-needs-proof').status, TaskStatus.review);
+        expect(api.taskOf('web-sub-link').status, TaskStatus.review);
       });
 
       testWidgets('edit as a reviewer: priority and proof rule, then save', (

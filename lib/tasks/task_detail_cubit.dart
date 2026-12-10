@@ -70,9 +70,9 @@ class TaskDetailState {
   /// Add, rename and delete sub-tasks: the parent's editors (0028).
   bool get canChangeSubtasks => !isSubtask && canEdit;
 
-  /// Until uploads land (v2-B24), an Image or File task takes a link to the
-  /// file as its proof (owner, 2026-12-04).
-  bool get linkStandsIn =>
+  /// An Image or File task's proof is picked from the phone and uploaded
+  /// (v2-B24); a Link task's is a pasted link.
+  bool get needsUpload =>
       task.proofRule == ProofKind.image || task.proofRule == ProofKind.file;
 
   DetailAction get action => me == null || detail == null || detail!.readOnly
@@ -191,6 +191,15 @@ class TaskDetailCubit extends Cubit<TaskDetailState> {
   /// Sends the task to review with a proof link (arcbyte decision 0007).
   Future<void> submitProof(String url) async {
     await _status(TaskStatus.review, proofUrl: url);
+    await load(); // shows the proof
+  }
+
+  /// Uploads a picked photo or file and sends the task to review (v2-B24).
+  /// Throws [ProofTooLarge] before sending one over the limit. When the
+  /// upload fails, the task stays as it was and the error is rethrown.
+  Future<void> submitProofFile(ProofUpload file) async {
+    if (file.bytes.length > proofMaxBytes) throw const ProofTooLarge();
+    emit(state.copyWith(task: await _api.uploadProof(state.task, file)));
     await load(); // shows the proof
   }
 

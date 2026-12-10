@@ -77,7 +77,11 @@ class HttpTasksApi implements TasksApi {
   ]) async {
     final req = http.Request(method, Uri.parse('$baseUrl$path'))
       ..headers['authorization'] = 'Bearer $token';
-    if (body != null) {
+    if (body is List<int>) {
+      // An upload: the file itself is the body (v2-A18).
+      req.headers['content-type'] = 'application/octet-stream';
+      req.bodyBytes = body;
+    } else if (body != null) {
       req.headers['content-type'] = 'application/json';
       req.body = jsonEncode(body);
     }
@@ -139,6 +143,15 @@ class HttpTasksApi implements TasksApi {
       'status': status.name,
       'proofUrl': ?proofUrl,
     }),
+  );
+
+  @override
+  Future<Task> uploadProof(Task task, ProofUpload file) async => _task(
+    await _send(
+      'POST',
+      '${_taskPath(task)}/proof?name=${Uri.encodeQueryComponent(file.name)}',
+      file.bytes,
+    ),
   );
 
   @override

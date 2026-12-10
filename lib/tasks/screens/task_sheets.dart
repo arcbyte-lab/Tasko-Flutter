@@ -336,12 +336,14 @@ class _ExtensionSheetState extends State<_ExtensionSheet> {
 }
 
 /// `… ! submission-history-sheet`: every submission, newest first, with its
-/// kind, who sent it and when, and its review (v2-A17).
+/// kind, who sent it and when, and its review (v2-A17). Tapping an uploaded
+/// image calls [onOpenImage] with the task's image proofs (v2-B24).
 Future<void> showSubmissions(
   BuildContext context, {
   required List<Proof> proofs,
   required int? meId,
   required DateTime today,
+  void Function(List<MediaFile> images, int index)? onOpenImage,
 }) => showPicker<void>(
   context,
   Builder(
@@ -365,7 +367,24 @@ Future<void> showSubmissions(
             : ListView(
                 shrinkWrap: true,
                 children: [
-                  for (final p in proofs) _SubmissionRow(p, meId, today),
+                  for (final p in proofs)
+                    _SubmissionRow(
+                      p,
+                      meId,
+                      today,
+                      onTap: p.kind == ProofKind.image && onOpenImage != null
+                          ? () {
+                              final images = [
+                                for (final x in proofs)
+                                  if (x.kind == ProofKind.image) _asImage(x),
+                              ];
+                              onOpenImage(
+                                images,
+                                images.indexWhere((x) => x.url == p.url),
+                              );
+                            }
+                          : null,
+                    ),
                 ],
               ),
       );
@@ -373,12 +392,24 @@ Future<void> showSubmissions(
   ),
 );
 
+/// An image proof as the viewer shows Media's files.
+MediaFile _asImage(Proof p) => MediaFile(
+  id: p.url,
+  name: p.fileName ?? 'image',
+  type: MediaType.image,
+  size: p.size,
+  url: p.url,
+  uploadedAt: p.createdAt,
+  uploader: p.author,
+);
+
 class _SubmissionRow extends StatelessWidget {
-  const _SubmissionRow(this.proof, this.meId, this.today);
+  const _SubmissionRow(this.proof, this.meId, this.today, {this.onTap});
 
   final Proof proof;
   final int? meId;
   final DateTime today;
+  final VoidCallback? onTap;
 
   String _who(User u) => u.id == meId ? 'Me' : u.name;
 
@@ -412,7 +443,7 @@ class _SubmissionRow extends StatelessWidget {
         ),
       ),
     };
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -464,5 +495,6 @@ class _SubmissionRow extends StatelessWidget {
         ],
       ),
     );
+    return onTap == null ? row : InkWell(onTap: onTap, child: row);
   }
 }
