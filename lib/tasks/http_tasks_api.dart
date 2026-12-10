@@ -5,8 +5,9 @@ import 'package:http/http.dart' as http;
 import 'models.dart';
 import 'tasks_api.dart';
 
-/// Tasko-API's address. Point a debug build at a local `wrangler dev` with
-/// `--dart-define=API_URL=http://10.0.2.2:8787`.
+/// The API's address. Point a debug build at a local tasko-go with
+/// `adb reverse tcp:9000 tcp:9000` and
+/// `--dart-define=API_URL=http://localhost:9000`.
 const apiUrl = String.fromEnvironment(
   'API_URL',
   defaultValue: 'https://tasko-api.vidtandjung.workers.dev',
