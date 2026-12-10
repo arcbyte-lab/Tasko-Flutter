@@ -12,7 +12,8 @@
       "id": 2,
       "name": "Ana",
       "email": "ana@arcbyte.dev",
-      "why": "first lead of tech by join date; a reviewer of tech's division tasks (0040)",
+      "photo": "sample-portrait.png",
+      "why": "first lead of tech by join date; a reviewer of tech's division tasks (0040); has a profile photo (v2-A10)",
       "slug": "ana"
     },
     {
