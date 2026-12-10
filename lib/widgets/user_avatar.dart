@@ -13,9 +13,28 @@ enum AvatarTone {
   colorful,
 }
 
+/// [photo] clipped to a circle of [size] over [fallback], which shows until
+/// it loads and if it fails (an expired link, no network).
+Widget photoCircle(String photo, double size, Widget fallback) => SizedBox(
+  width: size,
+  height: size,
+  child: ClipOval(
+    child: Image.network(
+      photo,
+      width: size,
+      height: size,
+      fit: BoxFit.cover,
+      frameBuilder: (_, child, frame, sync) =>
+          frame == null && !sync ? fallback : child,
+      errorBuilder: (_, _, _) => fallback,
+    ),
+  ),
+);
+
 /// A person's initial in a circle (v2-B5): the viewer's is solid blue,
 /// anyone else's follows [tone], and nobody's is a raised disc with a person
-/// icon.
+/// icon. A user with a photo shows it instead (v2-B13, 0039); while it
+/// loads, or if it can't, the initial stays.
 class UserAvatar extends StatelessWidget {
   const UserAvatar(
     this.user, {
@@ -57,7 +76,7 @@ class UserAvatar extends StatelessWidget {
             ),
             AvatarTone.colorful => (c.surfaceRaised, c.textMuted),
           };
-    return Container(
+    final initial = Container(
       width: size,
       height: size,
       alignment: Alignment.center,
@@ -76,5 +95,7 @@ class UserAvatar extends StatelessWidget {
               ),
             ),
     );
+    final photo = u?.avatar;
+    return photo == null ? initial : photoCircle(photo, size, initial);
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
+import '../widgets/user_avatar.dart' show photoCircle;
 
 /// The five tabs of the v2 app, in nav-bar order.
 enum NavTab { recurring, media, home, discussion, account }
@@ -15,6 +16,7 @@ class NavBar extends StatelessWidget {
     required this.initial,
     required this.onSelect,
     this.unreadChats = false,
+    this.photo,
   });
 
   final NavTab active;
@@ -25,6 +27,9 @@ class NavBar extends StatelessWidget {
 
   /// The viewer's initial, on the avatar.
   final String initial;
+
+  /// The viewer's photo (v2-B13), shown in place of the initial.
+  final String? photo;
   final ValueChanged<NavTab> onSelect;
 
   static const _icons = {
@@ -64,7 +69,7 @@ class NavBar extends StatelessWidget {
                           color: on ? c.actionPrimary : c.iconDefault,
                         ),
                       )
-                    : _Avatar(initial, on: on),
+                    : _Avatar(initial, photo: photo, on: on),
               ),
             ),
           ),
@@ -90,15 +95,16 @@ class NavBar extends StatelessWidget {
 }
 
 class _Avatar extends StatelessWidget {
-  const _Avatar(this.initial, {required this.on});
+  const _Avatar(this.initial, {this.photo, required this.on});
 
   final String initial;
+  final String? photo;
   final bool on;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    return CircleAvatar(
+    final circle = CircleAvatar(
       radius: 10,
       backgroundColor: on ? c.actionPrimary : c.iconDefault,
       child: Text(
@@ -109,6 +115,16 @@ class _Avatar extends StatelessWidget {
           color: on ? c.textOnColor : c.surfacePure,
         ),
       ),
+    );
+    if (photo == null) return circle;
+    // The open tab rings the photo in action/primary, as it fills the initial.
+    return Container(
+      padding: const EdgeInsets.all(1.5),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: on ? c.actionPrimary : Colors.transparent,
+      ),
+      child: photoCircle(photo!, 20, circle),
     );
   }
 }

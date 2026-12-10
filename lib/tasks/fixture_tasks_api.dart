@@ -227,6 +227,12 @@ class FixtureTasksApi implements TasksApi {
       id: id,
       name: u['name'] as String,
       email: u['email'] as String?,
+      // A seeded photo (v2-A10) at a made-up link; the viewer's upload wins.
+      avatar: id == _meId && _avatar != null
+          ? _avatar
+          : u['photo'] == null
+          ? null
+          : 'https://files.example/avatars/${u['photo']}',
       mustChangePassword: u['mustChangePassword'] as bool? ?? false,
     );
   }
@@ -350,6 +356,14 @@ class FixtureTasksApi implements TasksApi {
     }
     _name = n ?? _name;
     _email = e ?? _email;
+    return me();
+  }
+
+  String? _avatar;
+
+  @override
+  Future<User> uploadAvatar(List<int> bytes) async {
+    _avatar = 'https://files.example/avatars/$_meId-${bytes.length}.png';
     return me();
   }
 

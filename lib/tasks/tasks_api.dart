@@ -30,6 +30,10 @@ abstract interface class TasksApi {
   /// email ends every login on the server, this one too (0039).
   Future<User> updateMe({String? name, String? email});
 
+  /// `PUT /me/avatar` (v2-A10): a JPG or PNG up to 5 MB replaces the
+  /// viewer's photo; answers the user with its new link.
+  Future<User> uploadAvatar(List<int> bytes);
+
   /// `private`, then the user's divisions, then their projects.
   Future<List<TaskTab>> myTabs();
 
@@ -270,6 +274,14 @@ class FakeTasksApi implements TasksApi {
   @override
   Future<User> updateMe({String? name, String? email}) async =>
       User(id: _me.id, name: name ?? _me.name, email: email ?? _me.email);
+
+  @override
+  Future<User> uploadAvatar(List<int> bytes) async => User(
+    id: _me.id,
+    name: _me.name,
+    email: _me.email,
+    avatar: 'https://files.example/avatars/${_me.id}.png',
+  );
 
   @override
   Future<void> changePassword(String current, String newPassword) async {}

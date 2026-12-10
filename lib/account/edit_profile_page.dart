@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -12,16 +13,33 @@ import 'profile_cubit.dart';
 /// Edit profile (v2-B15), frame `account ! edit-profile-page`, on
 /// [ProfileCubit] (v2-B12): the photo row, FULL NAME, EMAIL, and ROLE AND
 /// DIVISION read-only ("Set by your admin", 0039). Cancel and the back pill
-/// drop the changes.
+/// drop the changes. Change photo picks one from the phone and uploads it
+/// at once (v2-B13).
 class EditProfilePage extends StatefulWidget {
-  const EditProfilePage({super.key, required this.role, required this.onBack});
+  const EditProfilePage({
+    super.key,
+    required this.role,
+    required this.onBack,
+    this.pickPhoto = pickPhotoFromPhone,
+  });
 
   /// "Member @tech", or null outside any division.
   final String? role;
   final VoidCallback onBack;
 
+  /// The picked photo, or null when the user backs out. Tests stand in for
+  /// the phone's picker here.
+  final Future<PickedPhoto?> Function() pickPhoto;
+
   @override
   State<EditProfilePage> createState() => _EditProfilePageState();
+}
+
+/// The phone's photo picker. The bytes are read only if the size passes.
+Future<PickedPhoto?> pickPhotoFromPhone() async {
+  final f = await FilePicker.pickFile(type: FileType.image);
+  if (f == null) return null;
+  return (size: await f.length() ?? 0, read: f.readAsBytes);
 }
 
 class _EditProfilePageState extends State<EditProfilePage> {
@@ -65,10 +83,19 @@ class _EditProfilePageState extends State<EditProfilePage> {
         fontWeight: FontWeight.w500,
       ),
     );
-    return BlocListener<ProfileCubit, ProfileState>(
-      listenWhen: (a, b) => !a.failed && b.failed,
-      listener: (context, _) =>
-          showToast(context, "Couldn't save your profile"),
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<ProfileCubit, ProfileState>(
+          listenWhen: (a, b) => !a.failed && b.failed,
+          listener: (context, _) =>
+              showToast(context, "Couldn't save your profile"),
+        ),
+        BlocListener<ProfileCubit, ProfileState>(
+          listenWhen: (a, b) =>
+              b.photoError != null && a.photoError != b.photoError,
+          listener: (context, s) => showToast(context, s.photoError!),
+        ),
+      ],
       child: Scaffold(
         backgroundColor: c.surfaceBase,
         body: SafeArea(
@@ -104,13 +131,24 @@ class _EditProfilePageState extends State<EditProfilePage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Picking a photo is v2-B13 (R2 first).
-                              Text(
-                                'Change photo',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w500,
-                                  color: c.tintBlueText,
+                              GestureDetector(
+                                onTap: s.photoUploading
+                                    ? null
+                                    : () async {
+                                        final photo = await widget.pickPhoto();
+                                        if (photo != null) {
+                                          await cubit.changePhoto(photo);
+                                        }
+                                      },
+                                child: Text(
+                                  s.photoUploading
+                                      ? 'Uploading…'
+                                      : 'Change photo',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w500,
+                                    color: c.tintBlueText,
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 2),
