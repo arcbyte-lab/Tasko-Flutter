@@ -126,6 +126,13 @@ class ProofRequired implements Exception {
   const ProofRequired();
 }
 
+/// Thrown before sending a picked proof over `proofMaxBytes` (v2-B24).
+class ProofTooLarge implements Exception {
+  const ProofTooLarge();
+
+  String get message => 'The proof must be 10 MB or less';
+}
+
 /// What ticking the checkbox sets (arcbyte decisions 0004 and 0005), or null
 /// when the tap does nothing (a task in review waits on its reviewer). A task
 /// that needs a proof goes to review with [proofUrl] (decision 0007).

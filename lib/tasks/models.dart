@@ -427,6 +427,17 @@ class DiscussionList {
 
 enum ProofReview { waiting, approved, rejected }
 
+/// The largest proof the server takes (v2-A18): checked before sending.
+const proofMaxBytes = 10 * 1024 * 1024;
+
+/// A picked photo or file, sent as an Image or File task's proof (v2-B24).
+class ProofUpload {
+  const ProofUpload({required this.name, required this.bytes});
+
+  final String name;
+  final List<int> bytes;
+}
+
 /// A `proofs` row: one submission, sent to review (0004). An image, a file or
 /// a link (0030); every submission is kept with its review result.
 class Proof {

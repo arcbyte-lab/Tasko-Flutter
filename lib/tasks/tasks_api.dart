@@ -7,6 +7,17 @@ import 'task_rules.dart';
 /// Someone picked in the create-project sheet, with their role (v2-B16).
 typedef NewMember = ({int userId, String role});
 
+/// What the fakes store for an upload: a proof of the task's kind, with the
+/// file's name and size, at a made-up link.
+Proof fakeUploadedProof(Task task, ProofUpload file, User author) => Proof(
+  url: 'https://files.example/${Uri.encodeComponent(file.name)}',
+  author: author,
+  createdAt: DateTime.now(),
+  kind: task.proofRule ?? ProofKind.file,
+  fileName: file.name,
+  size: file.bytes.length,
+);
+
 abstract interface class TasksApi {
   Future<User> me();
 
@@ -29,6 +40,10 @@ abstract interface class TasksApi {
   /// The server sets completed_date / review_date alongside. Moving to
   /// review needs [proofUrl] (arcbyte decision 0007).
   Future<Task> setStatus(Task task, TaskStatus status, {String? proofUrl});
+
+  /// `POST /tasks/:id/proof` (v2-A18): an Image or File task's proof,
+  /// uploaded. Moves it to review as [setStatus] does with a link.
+  Future<Task> uploadProof(Task task, ProofUpload file);
 
   /// Who a task in [tab] can be assigned to, the current user first.
   Future<List<Member>> membersOf(TaskTab tab);
@@ -287,6 +302,13 @@ class FakeTasksApi implements TasksApi {
       ),
     );
     return _find(done.id, personal: done.personal);
+  }
+
+  @override
+  Future<Task> uploadProof(Task task, ProofUpload file) async {
+    final moved = await setStatus(task, TaskStatus.review);
+    (_proofs[task.id] ??= []).insert(0, fakeUploadedProof(task, file, _me));
+    return moved;
   }
 
   @override

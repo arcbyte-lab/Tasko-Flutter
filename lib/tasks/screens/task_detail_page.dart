@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -16,6 +17,7 @@ import '../../widgets/loading.dart';
 import '../../widgets/round_button.dart';
 import '../../widgets/task_checkbox.dart';
 import '../../widgets/user_avatar.dart';
+import 'image_viewer.dart';
 import 'task_detail_parts.dart';
 import 'recurring_detail_page.dart';
 import 'task_sheets.dart';
@@ -73,6 +75,19 @@ class _TaskDetailRoute extends StatelessWidget {
             proofs: state.detail!.proofs,
             meId: state.me?.id,
             today: today,
+            // An image proof opens in the viewer (0026), as Media's do.
+            onOpenImage: (images, i) => openImageViewer(
+              context,
+              api: api,
+              images: images,
+              index: i,
+              task: (
+                id: task.id,
+                code: task.code,
+                name: task.name,
+                place: state.detail!.tab.name,
+              ),
+            ),
           ),
           onExtension: () async {
             final v = await showExtensionRequest(
@@ -141,14 +156,34 @@ class _TaskDetailRoute extends StatelessWidget {
           onStartWorking: cubit.startWorking,
           onMarkDone: cubit.markDone,
           onSubmitProof: () async {
-            final link = await showProofSheet(
-              context,
-              // Until uploads (v2-B24), a link to the file stands in.
-              field: state.linkStandsIn
-                  ? 'link to the ${task.proofRule!.label.toLowerCase()}'
-                  : 'link',
+            if (!state.needsUpload) {
+              final link = await showProofSheet(context);
+              if (link != null) await cubit.submitProof(link);
+              return;
+            }
+            // An Image or File task: a photo or any file from the phone (v2-B24).
+            final picked = await FilePicker.pickFile(
+              type: task.proofRule == ProofKind.image
+                  ? FileType.image
+                  : FileType.any,
             );
-            if (link != null) await cubit.submitProof(link);
+            if (picked == null || !context.mounted) return;
+            try {
+              // Read only a file that can be sent; the cubit checks again.
+              if ((await picked.length() ?? 0) > proofMaxBytes) {
+                throw const ProofTooLarge();
+              }
+              await cubit.submitProofFile(
+                ProofUpload(
+                  name: picked.name,
+                  bytes: await picked.readAsBytes(),
+                ),
+              );
+            } on ProofTooLarge catch (e) {
+              if (context.mounted) showToast(context, e.message);
+            } on ApiException catch (e) {
+              if (context.mounted) showToast(context, e.message);
+            }
           },
           onApprove: cubit.approve,
           onReject: () async {

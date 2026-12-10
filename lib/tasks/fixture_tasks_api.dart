@@ -432,6 +432,16 @@ class FixtureTasksApi implements TasksApi {
   }
 
   @override
+  Future<Task> uploadProof(Task task, ProofUpload file) async {
+    final moved = await setStatus(task, TaskStatus.review);
+    (_proofs[task.id] ??= []).insert(
+      0,
+      fakeUploadedProof(task, file, _user(_meId)),
+    );
+    return moved;
+  }
+
+  @override
   Future<List<Member>> membersOf(TaskTab tab) async {
     final List<Member> members = switch (tab.kind) {
       TabKind.project => [
